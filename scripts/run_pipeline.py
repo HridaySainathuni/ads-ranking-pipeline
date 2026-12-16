@@ -8,6 +8,7 @@ Usage:  python scripts/run_pipeline.py [--small]
 from __future__ import annotations
 
 import argparse
+import sys
 import json
 import logging
 import time
@@ -15,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from adrank import experiment, features, models, onnx_export, world
 from adrank.feature_store import FeatureStore

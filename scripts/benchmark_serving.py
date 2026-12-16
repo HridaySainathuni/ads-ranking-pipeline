@@ -8,12 +8,15 @@ Usage:  python scripts/benchmark_serving.py [--requests 2000]
 from __future__ import annotations
 
 import argparse
+import sys
 import json
 import time
 from pathlib import Path
 
 import numpy as np
 from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from adrank import world
 from adrank.serving import create_app
