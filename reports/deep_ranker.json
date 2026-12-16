@@ -1,0 +1,15 @@
+{
+  "processes": 2,
+  "backend": "gloo",
+  "epochs": 1,
+  "global_batch": 512,
+  "hidden_units": 64,
+  "train_seconds": 3.45,
+  "examples_per_second": 72993,
+  "test": {
+    "auc": 0.8014470164568731,
+    "log_loss": 0.12143446505069733,
+    "normalized_entropy": 0.8515747785568237,
+    "calibration_ratio": 1.047339916229248
+  }
+}

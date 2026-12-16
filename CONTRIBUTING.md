@@ -9,14 +9,16 @@
 
 ## Setup
 
-Spark needs Java 17 or 21. Then install the dependencies:
+Spark needs Java 17 or 21. Then install the CPU build of PyTorch and the dependencies:
 
+    pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
     pip install -r requirements-dev.txt
 
 ## Running the pipeline
 
     python scripts/run_pipeline.py --small    # about 30 seconds
     python scripts/run_pipeline.py            # full size, about a minute
+    torchrun --standalone --nproc_per_node 2 scripts/train_ddp.py
 
 ## Running tests
 
