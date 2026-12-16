@@ -1,0 +1,150 @@
+{
+  "data": {
+    "users": 20000,
+    "ads": 2000,
+    "impressions": 588000,
+    "ctr": 0.03260034013605442
+  },
+  "offline": {
+    "true_click_probability": {
+      "auc": 0.8379631716241666,
+      "log_loss": 0.11418197772955065,
+      "normalized_entropy": 0.8007157070323886,
+      "calibration_ratio": 1.0195911461064335
+    },
+    "historical_ad_ctr": {
+      "auc": 0.6178373412977318,
+      "log_loss": 0.13975337571940824,
+      "normalized_entropy": 0.980038402508492,
+      "calibration_ratio": 1.0133246076579305
+    },
+    "spark_logistic_regression": {
+      "auc": 0.7987330781207224,
+      "log_loss": 0.12280028338014796,
+      "normalized_entropy": 0.8611526765056657,
+      "calibration_ratio": 1.0099363804492048
+    },
+    "gbdt_server": {
+      "auc": 0.8062533911981696,
+      "log_loss": 0.12074668357754426,
+      "normalized_entropy": 0.8467515455163412,
+      "calibration_ratio": 1.024791900867335
+    },
+    "gbdt_mobile": {
+      "auc": 0.8009519632152434,
+      "log_loss": 0.12167099975549275,
+      "normalized_entropy": 0.8532334308073853,
+      "calibration_ratio": 1.014210467967495
+    }
+  },
+  "deployment": {
+    "server": {
+      "trees": 200,
+      "max_depth": 6,
+      "size_kb": 421.5,
+      "max_abs_diff_vs_sklearn": 0.0005751398376210963,
+      "latency_1_row": {
+        "p50_ms": 0.007437000022036955,
+        "p99_ms": 0.01803390993927677
+      },
+      "latency_20_rows": {
+        "p50_ms": 0.11043949996292213,
+        "p99_ms": 0.33857191002425546
+      }
+    },
+    "mobile": {
+      "trees": 40,
+      "max_depth": 4,
+      "size_kb": 44.7,
+      "max_abs_diff_vs_sklearn": 0.00030405668131953077,
+      "latency_1_row": {
+        "p50_ms": 0.00511799999003415,
+        "p99_ms": 0.011070869987861436
+      },
+      "latency_20_rows": {
+        "p50_ms": 0.012243500009390118,
+        "p99_ms": 0.03791406996015203
+      }
+    }
+  },
+  "ab_test": {
+    "users": {
+      "control": 9523,
+      "treatment": 9464
+    },
+    "srm_p_value": 0.6685219002126583,
+    "ctr": {
+      "control_mean": 0.04987757724820243,
+      "treatment_mean": 0.0859046791250181,
+      "relative_lift": 0.7223105825196046,
+      "ci_low": 0.6574231166311866,
+      "ci_high": 0.7871980484080225,
+      "p_value": 1.3612074014209623e-178
+    },
+    "revenue_per_user": {
+      "control_mean": 0.613437393710042,
+      "treatment_mean": 0.7209780273354951,
+      "relative_lift": 0.17530824616845098,
+      "ci_low": 0.12283367458519004,
+      "ci_high": 0.2277828177517119,
+      "p_value": 9.006816607533198e-13
+    },
+    "clicks_per_user": {
+      "control_mean": 0.47275018376562006,
+      "treatment_mean": 0.8145604395604396,
+      "relative_lift": 0.7230251146010809,
+      "ci_low": 0.6529102342830078,
+      "ci_high": 0.793139994919154,
+      "p_value": 4.4133792839896815e-148
+    },
+    "clicks_per_user_cuped": {
+      "control_mean": 0.4689326041895284,
+      "treatment_mean": 0.8184018185020203,
+      "relative_lift": 0.7452440098860069,
+      "ci_low": 0.6758202975338048,
+      "ci_high": 0.814667722238209,
+      "p_value": 2.2535858358389987e-163
+    },
+    "cuped_variance_reduction": 0.05201911162995965
+  },
+  "aa_test": {
+    "users": {
+      "control": 9523,
+      "treatment": 9464
+    },
+    "srm_p_value": 0.6685219002126583,
+    "ctr": {
+      "control_mean": 0.04987757724820243,
+      "treatment_mean": 0.047838732323738836,
+      "relative_lift": -0.0408769839464701,
+      "ci_low": -0.08177989795841298,
+      "ci_high": 2.5930065472766495e-05,
+      "p_value": 0.05504701866363352
+    },
+    "revenue_per_user": {
+      "control_mean": 0.613437393710042,
+      "treatment_mean": 0.5859945848471626,
+      "relative_lift": -0.04473612000876981,
+      "ci_low": -0.09132704921247647,
+      "ci_high": 0.0018548091949368573,
+      "p_value": 0.06588407327842961
+    },
+    "clicks_per_user": {
+      "control_mean": 0.47275018376562006,
+      "treatment_mean": 0.45361369399830936,
+      "relative_lift": -0.04047907420126606,
+      "ci_low": -0.08400159022455664,
+      "ci_high": 0.003043441822024505,
+      "p_value": 0.07417065596061397
+    },
+    "clicks_per_user_cuped": {
+      "control_mean": 0.46979574955790926,
+      "treatment_mean": 0.4565865465934097,
+      "relative_lift": -0.028116906074458492,
+      "ci_low": -0.07112456616248551,
+      "ci_high": 0.014890754013568527,
+      "p_value": 0.20656590242202044
+    },
+    "cuped_variance_reduction": 0.04784143821364373
+  }
+}

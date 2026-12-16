@@ -1,0 +1,12 @@
+fastapi==0.168.1
+numpy==2.5.5
+onnx==1.23.2
+onnxruntime==1.32.0
+pandas==3.1.2
+pyarrow==26.0.1
+pydantic==2.14.4
+pyspark==4.0.1
+scikit-learn==1.10.0
+scipy==1.18.1
+skl2onnx==1.21.0
+uvicorn==0.57.0

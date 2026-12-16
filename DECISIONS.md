@@ -1,0 +1,81 @@
+# Decisions
+
+This file records the significant choices in this repo, the alternatives considered, and why each choice won. Read it before changing a decision.
+
+## Simulate the marketplace instead of using a public dataset
+
+Choice: generate ad logs and content views from a world with a known click model (adrank/world.py).
+Alternative: train on a public click log such as Criteo or Avazu.
+Why: public click logs are anonymized feature hashes with no users, no bids, and no way to show a different ad and see what happens. A simulated world keeps the true click probability of every ad, so the repo can run a real A/B test on ranking and report the best possible model as a ceiling. The tradeoff is that the results describe this world, not a real platform.
+
+## Point-in-time features from a 7-day window
+
+Choice: every feature for an impression on day d uses only events from days d-7 to d-1.
+Alternative: compute aggregates over the whole log, or over a window that includes day d.
+Why: any feature that includes the same day's clicks leaks the label and inflates offline metrics. The online store uses the same window ending the day before serving, so offline and online features match. tests/test_features.py checks this with exact numbers.
+
+## Smooth CTR features toward the global rate
+
+Choice: CTR features are (clicks + 50 x global CTR) / (impressions + 50).
+Alternative: raw CTR, or a separate count feature only.
+Why: most users and many ads have few impressions, and a raw CTR of 1/1 is noise. The prior pulls small samples toward the average, and the impression count is kept as its own feature so the model can tell how much to trust it.
+
+## Organic content views as a feature source
+
+Choice: add the share of each user's recent content views that fall in the ad's category.
+Alternative: rely on ad impression history alone.
+Why: users see a few ads a day but view a lot of organic content, so interest signals from content are far denser than ad clicks. This feature does most of the work of personalizing ads.
+
+## Train on slot, score at slot 0
+
+Choice: slot is a training feature, and every candidate is scored as if it were in the top slot.
+Alternative: leave slot out, or score each ad at the slot it would land in.
+Why: lower slots get fewer clicks regardless of the ad. Training with slot lets the model separate position bias from ad quality. Scoring everything at slot 0 compares ads fairly before the auction decides where they go.
+
+## Two models: Spark ML baseline and scikit-learn trees
+
+Choice: a logistic regression in Spark ML and a gradient-boosted tree model in scikit-learn.
+Alternative: one model, or trees in Spark ML.
+Why: the logistic regression trains across Spark partitions, so it shows the distributed path and gives a strong linear baseline. Trees capture interactions in this world, such as position bias being stronger on Android and interest effects that saturate. HistGradientBoosting exports cleanly to ONNX, which Spark ML trees do not.
+
+## Isotonic calibration stored as two arrays
+
+Choice: calibrate the tree model with isotonic regression on a held-out day, and save the curve as two arrays applied with np.interp.
+Alternative: wrap the model in CalibratedClassifierCV and export the whole thing.
+Why: auction prices depend on predicted CTR directly, so the predictions must be calibrated, not just ranked well. Storing the curve separately keeps the ONNX graph to the trees alone and makes the calibration step easy to inspect.
+
+## Float32 inputs everywhere
+
+Choice: the tree model trains and predicts on float32 inputs.
+Alternative: train on float64 and cast to float32 only for ONNX.
+Why: ONNX runs in float32. A model trained on float64 learns split thresholds that float32 inputs can land on the wrong side of, which made the first export differ from scikit-learn by up to 0.03 in raw score. Training on float32 brought the difference under 1e-6.
+
+## A smaller model for on-device ranking
+
+Choice: export a 40-tree, depth-4 model next to the 200-tree, depth-6 server model.
+Alternative: one model for all targets.
+Why: on a phone, model size and latency matter more than the last bit of accuracy. The report shows exactly what the smaller model gives up, so the choice is a measured tradeoff.
+
+## Two feature lookup paths with a parity test
+
+Choice: feature_frame for large batches and online_features for single requests.
+Alternative: one pandas path for both.
+Why: building a DataFrame for each request took about 9 ms at p50. Plain dictionary lookups take under 0.4 ms for 20 candidates. A test checks that both paths produce identical features, so the faster path cannot drift.
+
+## Randomize by user, analyze per user
+
+Choice: assign arms by hashing the user id with the experiment name, and compute every metric per user.
+Alternative: randomize per request, or treat each impression as independent.
+Why: the same user sees many requests, so impressions within a user are correlated. Treating them as independent understates the variance and overstates significance. CTR is a ratio of per-user sums, so its interval uses the delta method.
+
+## CUPED on pre-period content views
+
+Choice: use each user's content views in the week before the test as the CUPED covariate.
+Alternative: pre-period ad clicks.
+Why: pre-period clicks are too sparse to explain much variance. Content views measure the same underlying activity with far more data, and the treatment cannot affect them because they happened before the test.
+
+## Check the analysis with an A/A test
+
+Choice: run the same simulation with both arms on the control policy.
+Alternative: trust the statistics.
+Why: an analysis that finds effects in an A/A test is broken. Running one is cheap and catches mistakes in assignment and variance estimates.
