@@ -31,3 +31,7 @@ jobs:
         run: python scripts/run_pipeline.py --small
       - name: Train the deep ranker with 2 DDP processes
         run: torchrun --standalone --nproc_per_node 2 scripts/train_ddp.py
+      - name: Load test serving under concurrency
+        run: |
+          python bench/load_serving.py --requests-per-level 200
+          cat reports/load_serving.json
