@@ -8,8 +8,8 @@ Usage:  python scripts/benchmark_serving.py [--requests 2000]
 from __future__ import annotations
 
 import argparse
-import sys
 import json
+import sys
 import time
 from pathlib import Path
 

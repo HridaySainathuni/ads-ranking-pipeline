@@ -8,9 +8,9 @@ Usage:  python scripts/run_pipeline.py [--small]
 from __future__ import annotations
 
 import argparse
-import sys
 import json
 import logging
+import sys
 import time
 from pathlib import Path
 
