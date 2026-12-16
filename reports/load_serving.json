@@ -1,0 +1,10 @@
+{
+  "candidates_per_request": 20,
+  "clients": {
+    "1": {"requests": 200, "errors": 0, "error_rate": 0.0, "throughput_rps": 311.22, "p50_ms": 2.49, "p95_ms": 3.03, "p99_ms": 3.44},
+    "8": {"requests": 200, "errors": 0, "error_rate": 0.0, "throughput_rps": 292.51, "p50_ms": 27.12, "p95_ms": 35.75, "p99_ms": 36.98},
+    "32": {"requests": 200, "errors": 0, "error_rate": 0.0, "throughput_rps": 232.72, "p50_ms": 113.54, "p95_ms": 245.22, "p99_ms": 253.07},
+    "64": {"requests": 200, "errors": 0, "error_rate": 0.0, "throughput_rps": 248.83, "p50_ms": 182.70, "p95_ms": 299.87, "p99_ms": 323.58}
+  },
+  "note": "simulated marketplace, in-process client, GitHub Actions runner, Dec 16 2026"
+}

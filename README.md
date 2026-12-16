@@ -51,6 +51,26 @@ Control ranks ads by bid times the ad's historical CTR. Treatment ranks by bid t
 
 The full `/rank` request with 20 candidates, including feature lookups and the auction, takes 0.34 ms at p50 and 0.77 ms at p99 inside the service ([reports/serving_benchmark.json](reports/serving_benchmark.json)).
 
+### Serving load test
+
+Concurrent clients against `/rank`, 20 candidates per request, 200 requests
+per level, in-process client on a GitHub Actions runner
+([reports/load_serving.json](reports/load_serving.json),
+`python bench/load_serving.py`):
+
+| Clients | Throughput | p50 | p99 | Errors |
+| --- | --- | --- | --- | --- |
+| 1 | 311 req/s | 2.49 ms | 3.44 ms | 0 |
+| 8 | 293 req/s | 27.12 ms | 36.98 ms | 0 |
+| 32 | 233 req/s | 113.54 ms | 253.07 ms | 0 |
+| 64 | 249 req/s | 182.70 ms | 323.58 ms | 0 |
+
+Throughput is flat and latency grows linearly with concurrency: the service
+is CPU-bound in one Python process, so concurrent requests queue behind the
+GIL. The fix is multiple worker processes behind a load balancer, not a
+faster model. These are simulated-marketplace, in-process numbers, not
+production traffic.
+
 ### Distributed training
 
 Data-parallel throughput on a 2-core machine, from `python scripts/train_ddp.py --scaling` ([reports/ddp_scaling.json](reports/ddp_scaling.json)):
