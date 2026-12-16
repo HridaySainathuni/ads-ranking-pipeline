@@ -1,6 +1,6 @@
 # Ads Ranking Pipeline
 
-An end-to-end ads ranking system: Spark feature pipelines, click-through rate models, an auction, an ONNX serving layer, a smaller model for on-device ranking, and a simulated A/B test that measures what the new ranker actually changes.
+An end-to-end ads ranking system: Spark feature pipelines, click-through rate models, a deep ranking model trained with PyTorch DistributedDataParallel, an auction, an ONNX serving layer, a smaller model for on-device ranking, and a simulated A/B test that measures what the new ranker actually changes.
 
 Public click logs can't answer the question that matters most for a ranking model: if we rank with it, do people click more and does revenue go up? This project builds a synthetic ad marketplace with a known click model, so every step from features to the A/B readout can be checked against the truth.
 
@@ -16,9 +16,12 @@ All numbers come from one run of `python scripts/run_pipeline.py`: 20,000 users,
 | Spark ML logistic regression | 0.799 | 0.861 | 1.01 |
 | Gradient-boosted trees, server | **0.806** | **0.847** | 1.02 |
 | Gradient-boosted trees, mobile | 0.801 | 0.853 | 1.01 |
+| Deep ranker, PyTorch DDP | 0.801 | 0.852 | 1.05 |
 | True click probability (ceiling) | 0.838 | 0.801 | 1.02 |
 
 Normalized entropy is log loss divided by the log loss of always predicting the average CTR. Lower is better, and below 1.0 means the model beats the base rate. Calibration is predicted clicks over actual clicks.
+
+The deep ranker matches the tree model but does not beat it here. Most of its extra capacity goes to per-user and per-ad embeddings, and with about 15 impressions per user per week there is not enough data to learn them well. It also overfits after one pass over the data, which is common for click models with ID embeddings, so it trains for one epoch.
 
 ### Online, simulated A/B test
 
@@ -42,11 +45,22 @@ Control ranks ads by bid times the ad's historical CTR. Treatment ranks by bid t
 | Trees, max depth | 200, 6 | 40, 4 |
 | ONNX file size | 422 KB | 45 KB |
 | Scoring 1 ad, p50 | 7 µs | 5 µs |
-| Scoring 20 ads, p50 | 110 µs | 12 µs |
+| Scoring 20 ads, p50 | 111 µs | 12 µs |
 | AUC | 0.806 | 0.801 |
 | Max difference from scikit-learn | 6e-4 | 3e-4 |
 
-The full `/rank` request with 20 candidates, including feature lookups and the auction, takes 0.28 ms at p50 and 0.61 ms at p99 inside the service ([reports/serving_benchmark.json](reports/serving_benchmark.json)).
+The full `/rank` request with 20 candidates, including feature lookups and the auction, takes 0.34 ms at p50 and 0.77 ms at p99 inside the service ([reports/serving_benchmark.json](reports/serving_benchmark.json)).
+
+### Distributed training
+
+Data-parallel throughput on a 2-core machine, from `python scripts/train_ddp.py --scaling` ([reports/ddp_scaling.json](reports/ddp_scaling.json)):
+
+| Model | Global batch | 1 process | 2 processes | Speedup |
+| --- | --- | --- | --- | --- |
+| Default (64 hidden units) | 512 | 111,351 examples/s | 59,663 examples/s | 0.54x |
+| Large (1,024 hidden units) | 8,192 | 80,298 examples/s | 108,952 examples/s | 1.36x |
+
+Throughput varies by about 20% between runs on a shared machine. The default model is too small for data parallelism to pay off. Each step does little compute, so the gradient all-reduce dominates and a second process slows training down. The large model does enough work per step to hide the communication and scales well. In both cases, 1 and 2 processes produce the same test AUC to four decimals, because the global batch is held fixed and DDP averages gradients exactly.
 
 ## Architecture
 
@@ -60,6 +74,7 @@ flowchart LR
     Spark --> Store[(Online feature store)]
     Train --> LR[Spark ML logistic regression]
     Train --> GBDT[Gradient-boosted trees]
+    Train --> DDP[Deep ranker, PyTorch DDP]
     GBDT --> ONNX[ONNX export: server and mobile]
     ONNX --> API[FastAPI /rank]
     Store --> API
@@ -72,7 +87,7 @@ Data flow: the simulator writes impression logs and content view logs. Spark bui
 ## Tech stack
 
 - Data and features: PySpark, Parquet
-- Models: Spark ML, scikit-learn
+- Models: Spark ML, scikit-learn, PyTorch with DistributedDataParallel
 - Serving: ONNX Runtime, FastAPI
 - Experimentation: NumPy, SciPy
 - Tests: pytest, ruff, GitHub Actions
@@ -84,6 +99,7 @@ adrank/
   world.py          # simulated marketplace: users, ads, bids, and the true click model
   features.py       # Spark feature pipeline with 7-day point-in-time aggregates
   models.py         # Spark ML logistic regression and calibrated gradient-boosted trees
+  deep.py           # DLRM-style deep ranker and data sharding for DDP
   metrics.py        # AUC, log loss, normalized entropy, calibration
   onnx_export.py    # ONNX export, parity check, latency benchmark
   feature_store.py  # online feature lookups, batch and per-request
@@ -93,6 +109,7 @@ adrank/
   experiment.py     # simulated A/B test and its analysis
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
+  train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
   benchmark_serving.py  # latency of the /rank endpoint
 reports/            # results from the last full run
 tests/              # pytest suite
@@ -132,7 +149,27 @@ CTRs are smoothed toward the global rate with a prior of 50 impressions, so a ne
 - **Logistic regression in Spark ML.** Standardized features, trained across Spark partitions. The same code runs on a cluster.
 - **Gradient-boosted trees in scikit-learn.** HistGradientBoosting with large minimum leaf sizes, because clicks are rare. Calibrated with isotonic regression on a held-out day, since auction prices depend on the predicted CTR itself.
 
+- **Deep ranker in PyTorch.** A DLRM-style model: embeddings for users, ads, advertisers, and categories, an MLP over the dense features, pairwise dot-product interactions, and a top MLP. See the next section.
+
 Days 0 to 6 only warm up the 7-day features. Days 7 to 11 train, day 12 calibrates, and day 13 is the test set. The A/B test runs on day 14.
+
+## Distributed training
+
+`scripts/train_ddp.py` trains the deep ranker with PyTorch DistributedDataParallel. Launch it with torchrun, one process per worker:
+
+```bash
+torchrun --standalone --nproc_per_node 2 scripts/train_ddp.py
+```
+
+How it works:
+
+- Every process starts from the same seed, so all replicas begin with identical weights.
+- Each epoch, every process draws the same shuffle and takes a disjoint, equal-size shard of it (`adrank/deep.py`). Equal shards mean every process runs the same number of steps, which DDP requires.
+- On each backward pass, DDP averages the gradients across processes with an all-reduce, so every replica takes the same optimizer step.
+- The global batch stays fixed as processes are added, and each process gets global batch / processes examples. Training with N processes then follows the same optimization path as one process.
+- On CPU the backend is gloo. On a GPU cluster the same script picks nccl.
+
+`tests/test_deep.py` checks the core property directly: 3 steps of 2-process DDP, each process on half of every batch, end with the same weights as 3 single-process steps on the full batch, to within 1e-5.
 
 ## Serving
 
@@ -177,8 +214,11 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
    ```bash
    git clone https://github.com/HridaySainathuni/ads-ranking-pipeline.git
    cd ads-ranking-pipeline
+   pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
    pip install -r requirements.txt
    ```
+
+   The first line installs the CPU build of PyTorch, which is much smaller than the default GPU build. Skip it on a GPU machine.
 
 3. Run the pipeline:
 
@@ -189,7 +229,14 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
 
    This writes data to `data/`, models and the feature store to `artifacts/`, and results to `reports/results.json`.
 
-4. Optionally, benchmark the service:
+4. Train the deep ranker with 2 processes, and optionally benchmark scaling:
+
+   ```bash
+   torchrun --standalone --nproc_per_node 2 scripts/train_ddp.py
+   python scripts/train_ddp.py --scaling
+   ```
+
+5. Optionally, benchmark the service:
 
    ```bash
    python scripts/benchmark_serving.py
@@ -203,13 +250,14 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, ONNX parity with scikit-learn, parity between the batch and online feature paths, and the API. GitHub Actions runs lint, tests, and a small pipeline run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
 - The marketplace is simulated. The numbers show that the pipeline works and how its parts interact, not how a model would perform on a real platform.
 - The A/B lift is large because the control policy has no personalization. A real test would compare two personalized models and expect a much smaller lift.
-- Spark runs in local mode here. The feature and training code is written for a cluster but has only run on one machine.
+- Spark runs in local mode, and DDP runs as 2 processes on one 2-core machine. The code is written for a cluster, but it has not run on one. The scaling numbers show where data parallelism helps, not how it scales across nodes.
+- The deep ranker is not served. The service uses the tree model, which is as accurate here and much faster to score.
 
 ## Next steps
 

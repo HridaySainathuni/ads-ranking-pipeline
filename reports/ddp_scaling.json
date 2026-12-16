@@ -1,0 +1,42 @@
+{
+  "cpu_cores": 2,
+  "epochs": 2,
+  "configs": {
+    "default": {
+      "hidden_units": 64,
+      "global_batch": 512,
+      "runs": [
+        {
+          "processes": 1,
+          "examples_per_second": 111351,
+          "speedup": 1.0,
+          "test_auc": 0.7673
+        },
+        {
+          "processes": 2,
+          "examples_per_second": 59663,
+          "speedup": 0.54,
+          "test_auc": 0.7673
+        }
+      ]
+    },
+    "large": {
+      "hidden_units": 1024,
+      "global_batch": 8192,
+      "runs": [
+        {
+          "processes": 1,
+          "examples_per_second": 80298,
+          "speedup": 1.0,
+          "test_auc": 0.7975
+        },
+        {
+          "processes": 2,
+          "examples_per_second": 108952,
+          "speedup": 1.36,
+          "test_auc": 0.7975
+        }
+      ]
+    }
+  }
+}

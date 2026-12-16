@@ -79,3 +79,27 @@ Why: pre-period clicks are too sparse to explain much variance. Content views me
 Choice: run the same simulation with both arms on the control policy.
 Alternative: trust the statistics.
 Why: an analysis that finds effects in an A/A test is broken. Running one is cheap and catches mistakes in assignment and variance estimates.
+
+## Deep ranker trained with DDP, held to the same global batch
+
+Choice: a DLRM-style PyTorch model trained with DistributedDataParallel, where the global batch stays fixed and each process gets an equal share of it.
+Alternative: a fixed batch per process, so the global batch grows with the number of processes.
+Why: with a fixed global batch, adding processes changes speed but not the optimization, so results at different process counts can be compared directly. A test checks that 2-process training ends with the same weights as single-process training. Growing the global batch is the usual choice for pure throughput, but it needs learning rate retuning at every scale.
+
+## One training epoch for the deep ranker
+
+Choice: train the deep ranker for a single pass over the data.
+Alternative: train for several epochs with stronger regularization.
+Why: test AUC peaked after the first epoch and fell sharply after that, from 0.796 to 0.734 by the third epoch, even with weight decay on the embeddings. Click models with ID embeddings often overfit this way once they see the same examples twice.
+
+## Keep the tree model in production
+
+Choice: serve the gradient-boosted tree model, not the deep ranker.
+Alternative: serve the deep ranker.
+Why: on this data the two have the same AUC, and the tree model scores 20 ads in about 0.1 ms through ONNX. The deep ranker would add latency and a second runtime for no gain. It is the better base to build on once there is enough data per user to learn good embeddings.
+
+## Report scaling for a small and a large model
+
+Choice: the scaling benchmark measures the default model and a compute-heavy version.
+Alternative: report only the default model.
+Why: the default model gets slower with 2 processes, and reporting that alone would hide where data parallelism does help. Showing both makes the tradeoff clear: DDP pays off once compute per step outweighs the all-reduce.

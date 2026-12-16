@@ -21,6 +21,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
       - name: Lint
         run: python -m ruff check .
@@ -28,3 +29,5 @@ jobs:
         run: python -m pytest -q
       - name: Run the pipeline on a small world
         run: python scripts/run_pipeline.py --small
+      - name: Train the deep ranker with 2 DDP processes
+        run: torchrun --standalone --nproc_per_node 2 scripts/train_ddp.py
