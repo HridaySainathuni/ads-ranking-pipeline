@@ -39,3 +39,7 @@ jobs:
         run: |
           python bench/sequential_peeking.py
           cat reports/sequential_peeking.json
+      - name: Drift monitoring simulation
+        run: |
+          python bench/drift_monitoring.py
+          cat reports/drift_monitoring.json
