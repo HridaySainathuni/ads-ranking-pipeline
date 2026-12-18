@@ -35,3 +35,7 @@ jobs:
         run: |
           python bench/load_serving.py --requests-per-level 200
           cat reports/load_serving.json
+      - name: Sequential testing peeking simulation
+        run: |
+          python bench/sequential_peeking.py
+          cat reports/sequential_peeking.json

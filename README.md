@@ -38,6 +38,20 @@ Control ranks ads by bid times the ad's historical CTR. Treatment ranks by bid t
 - An A/A test with both arms on the control policy finds no significant difference on any metric (all p > 0.05).
 - Revenue grows less than clicks because better-targeted ads win with smaller eCPM margins, which lowers second prices.
 
+### Sequential testing: peeking without false positives
+
+The A/B readout above is a fixed-horizon analysis: valid only if read once, at the planned sample size. Dashboards get checked daily, and stopping as soon as a naive p-value crosses 0.05 breaks the 5% false-positive rate. `adrank/sequential.py` implements always-valid inference (mixture sequential probability ratio test), which can be read after every batch and stopped at any look. `python bench/sequential_peeking.py` simulates 4,000 tests of Bernoulli users at 5% control CTR, peeked every 1,000 users per arm up to 50,000 per arm, stopping at the first p <= 0.05 ([reports/sequential_peeking.json](reports/sequential_peeking.json)):
+
+| Simulated truth | Naive, peek every batch | Naive, final look only | Always-valid, peek every batch |
+| --- | --- | --- | --- |
+| No effect (false-positive rate) | 32.7% | 5.6% | **1.9%** |
+| +10% relative CTR (power) | 97.1% | 94.3% | 76.8% |
+
+- Peeking more often makes the naive rate worse: 20.2% at 10 looks, 32.7% at 50, 42.1% at 200, all to the same 50,000 per arm. The always-valid rate stays at or below 2.3% at every frequency.
+- The 95% confidence sequence contains the true effect at every look at once in 98.1% of runs. It is 1.56x as wide as the fixed-horizon interval at the same sample size. That width, and the lower power, is the price of being allowed to peek and stop early: under the +10% effect the always-valid rule stops at a median of 26,000 users per arm among runs that reject, instead of always running to 50,000.
+- Tau, the prior scale of the effect, is set to 0.5 percentage points before looking at data, the smallest lift worth detecting here. Halving or doubling it keeps the false-positive rate under 5% and moves power between 72.4% and 76.8%, so tau tunes power, not validity.
+- These are simulated Bernoulli users with a plug-in variance, so the guarantee is the normal approximation, not an exact finite-sample bound.
+
 ### Serving and deployment
 
 | | Server model | Mobile model |
@@ -127,6 +141,7 @@ adrank/
   assignment.py     # deterministic experiment assignment
   serving.py        # FastAPI ranking service
   experiment.py     # simulated A/B test and its analysis
+  sequential.py     # always-valid sequential testing (mSPRT) and peeking simulation
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
   train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
@@ -225,6 +240,8 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
 - CUPED variance reduction using pre-period content views
 - an A/A run to confirm the analysis does not find effects that are not there
 
+`adrank/sequential.py` covers the other way experiments go wrong in practice: reading the dashboard every day. It returns an always-valid p-value and a confidence sequence for the difference in per-user means, so a test can be peeked at after every batch and stopped the first time the p-value reaches alpha, with the false-positive rate still controlled. The simulation in `bench/sequential_peeking.py` measures the naive alternative on the same runs.
+
 ## Running locally
 
 1. Spark needs Java 17 or 21. Check with `java -version`.
@@ -262,6 +279,12 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
    python scripts/benchmark_serving.py
    ```
 
+6. Optionally, rerun the sequential-testing simulation:
+
+   ```bash
+   python bench/sequential_peeking.py
+   ```
+
 ## Tests and CI
 
 ```bash
@@ -270,13 +293,14 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
 - The marketplace is simulated. The numbers show that the pipeline works and how its parts interact, not how a model would perform on a real platform.
 - The A/B lift is large because the control policy has no personalization. A real test would compare two personalized models and expect a much smaller lift.
 - Spark runs in local mode, and DDP runs as 2 processes on one 2-core machine. The code is written for a cluster, but it has not run on one. The scaling numbers show where data parallelism helps, not how it scales across nodes.
+- Sequential inference uses a plug-in variance, so its guarantee is the normal approximation. The peeking numbers come from simulated Bernoulli users at a fixed 5% CTR, not from the full marketplace simulation.
 - The deep ranker is not served. The service uses the tree model, which is as accurate here and much faster to score.
 
 ## Next steps

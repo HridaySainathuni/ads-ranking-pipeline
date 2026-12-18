@@ -1,0 +1,302 @@
+{
+  "note": "simulated Bernoulli users, peek after every batch, stop at first p <= alpha",
+  "seed": 7,
+  "main": {
+    "null": {
+      "p_control": 0.05,
+      "p_treatment": 0.05,
+      "true_delta": 0.0,
+      "tau": 0.005,
+      "alpha": 0.05,
+      "n_sims": 4000,
+      "batch_per_arm": 1000,
+      "n_looks": 50,
+      "max_n_per_arm": 50000,
+      "naive_peeking": {
+        "rejection_rate": 0.327,
+        "median_stop_n_per_arm": 8000.0
+      },
+      "naive_final_look_only": {
+        "rejection_rate": 0.05575
+      },
+      "always_valid": {
+        "rejection_rate": 0.01875,
+        "median_stop_n_per_arm": 17000.0
+      },
+      "cs_coverage_all_looks": 0.98125,
+      "final_cs_half_width": 0.0042036499270667925,
+      "final_naive_ci_half_width": 0.0027018968434630412,
+      "final_width_ratio": 1.555816869160693
+    },
+    "effect": {
+      "p_control": 0.05,
+      "p_treatment": 0.055,
+      "true_delta": 0.0049999999999999975,
+      "tau": 0.005,
+      "alpha": 0.05,
+      "n_sims": 4000,
+      "batch_per_arm": 1000,
+      "n_looks": 50,
+      "max_n_per_arm": 50000,
+      "naive_peeking": {
+        "rejection_rate": 0.9705,
+        "median_stop_n_per_arm": 10000.0
+      },
+      "naive_final_look_only": {
+        "rejection_rate": 0.94325
+      },
+      "always_valid": {
+        "rejection_rate": 0.768,
+        "median_stop_n_per_arm": 26000.0
+      },
+      "cs_coverage_all_looks": 0.98075,
+      "final_cs_half_width": 0.004297902235277683,
+      "final_naive_ci_half_width": 0.0027647301871447745,
+      "final_width_ratio": 1.554548878367866
+    }
+  },
+  "peeking_frequency_null": {
+    "10": {
+      "p_control": 0.05,
+      "p_treatment": 0.05,
+      "true_delta": 0.0,
+      "tau": 0.005,
+      "alpha": 0.05,
+      "n_sims": 4000,
+      "batch_per_arm": 5000,
+      "n_looks": 10,
+      "max_n_per_arm": 50000,
+      "naive_peeking": {
+        "rejection_rate": 0.20175,
+        "median_stop_n_per_arm": 15000.0
+      },
+      "naive_final_look_only": {
+        "rejection_rate": 0.0535
+      },
+      "always_valid": {
+        "rejection_rate": 0.01175,
+        "median_stop_n_per_arm": 20000.0
+      },
+      "cs_coverage_all_looks": 0.98825,
+      "final_cs_half_width": 0.004202469500210606,
+      "final_naive_ci_half_width": 0.002701109132022834,
+      "final_width_ratio": 1.5558335316768976
+    },
+    "50": {
+      "p_control": 0.05,
+      "p_treatment": 0.05,
+      "true_delta": 0.0,
+      "tau": 0.005,
+      "alpha": 0.05,
+      "n_sims": 4000,
+      "batch_per_arm": 1000,
+      "n_looks": 50,
+      "max_n_per_arm": 50000,
+      "naive_peeking": {
+        "rejection_rate": 0.327,
+        "median_stop_n_per_arm": 8000.0
+      },
+      "naive_final_look_only": {
+        "rejection_rate": 0.05575
+      },
+      "always_valid": {
+        "rejection_rate": 0.01875,
+        "median_stop_n_per_arm": 17000.0
+      },
+      "cs_coverage_all_looks": 0.98125,
+      "final_cs_half_width": 0.0042036499270667925,
+      "final_naive_ci_half_width": 0.0027018968434630412,
+      "final_width_ratio": 1.555816869160693
+    },
+    "200": {
+      "p_control": 0.05,
+      "p_treatment": 0.05,
+      "true_delta": 0.0,
+      "tau": 0.005,
+      "alpha": 0.05,
+      "n_sims": 4000,
+      "batch_per_arm": 250,
+      "n_looks": 200,
+      "max_n_per_arm": 50000,
+      "naive_peeking": {
+        "rejection_rate": 0.4205,
+        "median_stop_n_per_arm": 3500.0
+      },
+      "naive_final_look_only": {
+        "rejection_rate": 0.05
+      },
+      "always_valid": {
+        "rejection_rate": 0.02325,
+        "median_stop_n_per_arm": 19000.0
+      },
+      "cs_coverage_all_looks": 0.97675,
+      "final_cs_half_width": 0.004202753606972108,
+      "final_naive_ci_half_width": 0.0027012987779804114,
+      "final_width_ratio": 1.5558294611052892
+    }
+  },
+  "tau_sensitivity": {
+    "0.0025": {
+      "null": {
+        "p_control": 0.05,
+        "p_treatment": 0.05,
+        "true_delta": 0.0,
+        "tau": 0.0025,
+        "alpha": 0.05,
+        "n_sims": 4000,
+        "batch_per_arm": 1000,
+        "n_looks": 50,
+        "max_n_per_arm": 50000,
+        "naive_peeking": {
+          "rejection_rate": 0.327,
+          "median_stop_n_per_arm": 8000.0
+        },
+        "naive_final_look_only": {
+          "rejection_rate": 0.05575
+        },
+        "always_valid": {
+          "rejection_rate": 0.00725,
+          "median_stop_n_per_arm": 31000.0
+        },
+        "cs_coverage_all_looks": 0.99275,
+        "final_cs_half_width": 0.004296147802640964,
+        "final_naive_ci_half_width": 0.0027018968434630412,
+        "final_width_ratio": 1.5900397696212745
+      },
+      "effect": {
+        "p_control": 0.05,
+        "p_treatment": 0.055,
+        "true_delta": 0.0049999999999999975,
+        "tau": 0.0025,
+        "alpha": 0.05,
+        "n_sims": 4000,
+        "batch_per_arm": 1000,
+        "n_looks": 50,
+        "max_n_per_arm": 50000,
+        "naive_peeking": {
+          "rejection_rate": 0.9705,
+          "median_stop_n_per_arm": 10000.0
+        },
+        "naive_final_look_only": {
+          "rejection_rate": 0.94325
+        },
+        "always_valid": {
+          "rejection_rate": 0.724,
+          "median_stop_n_per_arm": 31000.0
+        },
+        "cs_coverage_all_looks": 0.9925,
+        "final_cs_half_width": 0.004409684417308885,
+        "final_naive_ci_half_width": 0.0027647301871447745,
+        "final_width_ratio": 1.5949691397223968
+      }
+    },
+    "0.005": {
+      "null": {
+        "p_control": 0.05,
+        "p_treatment": 0.05,
+        "true_delta": 0.0,
+        "tau": 0.005,
+        "alpha": 0.05,
+        "n_sims": 4000,
+        "batch_per_arm": 1000,
+        "n_looks": 50,
+        "max_n_per_arm": 50000,
+        "naive_peeking": {
+          "rejection_rate": 0.327,
+          "median_stop_n_per_arm": 8000.0
+        },
+        "naive_final_look_only": {
+          "rejection_rate": 0.05575
+        },
+        "always_valid": {
+          "rejection_rate": 0.01875,
+          "median_stop_n_per_arm": 17000.0
+        },
+        "cs_coverage_all_looks": 0.98125,
+        "final_cs_half_width": 0.0042036499270667925,
+        "final_naive_ci_half_width": 0.0027018968434630412,
+        "final_width_ratio": 1.555816869160693
+      },
+      "effect": {
+        "p_control": 0.05,
+        "p_treatment": 0.055,
+        "true_delta": 0.0049999999999999975,
+        "tau": 0.005,
+        "alpha": 0.05,
+        "n_sims": 4000,
+        "batch_per_arm": 1000,
+        "n_looks": 50,
+        "max_n_per_arm": 50000,
+        "naive_peeking": {
+          "rejection_rate": 0.9705,
+          "median_stop_n_per_arm": 10000.0
+        },
+        "naive_final_look_only": {
+          "rejection_rate": 0.94325
+        },
+        "always_valid": {
+          "rejection_rate": 0.768,
+          "median_stop_n_per_arm": 26000.0
+        },
+        "cs_coverage_all_looks": 0.98075,
+        "final_cs_half_width": 0.004297902235277683,
+        "final_naive_ci_half_width": 0.0027647301871447745,
+        "final_width_ratio": 1.554548878367866
+      }
+    },
+    "0.01": {
+      "null": {
+        "p_control": 0.05,
+        "p_treatment": 0.05,
+        "true_delta": 0.0,
+        "tau": 0.01,
+        "alpha": 0.05,
+        "n_sims": 4000,
+        "batch_per_arm": 1000,
+        "n_looks": 50,
+        "max_n_per_arm": 50000,
+        "naive_peeking": {
+          "rejection_rate": 0.327,
+          "median_stop_n_per_arm": 8000.0
+        },
+        "naive_final_look_only": {
+          "rejection_rate": 0.05575
+        },
+        "always_valid": {
+          "rejection_rate": 0.02125,
+          "median_stop_n_per_arm": 11000.0
+        },
+        "cs_coverage_all_looks": 0.97875,
+        "final_cs_half_width": 0.004394705724719772,
+        "final_naive_ci_half_width": 0.0027018968434630412,
+        "final_width_ratio": 1.6265317484073059
+      },
+      "effect": {
+        "p_control": 0.05,
+        "p_treatment": 0.055,
+        "true_delta": 0.0049999999999999975,
+        "tau": 0.01,
+        "alpha": 0.05,
+        "n_sims": 4000,
+        "batch_per_arm": 1000,
+        "n_looks": 50,
+        "max_n_per_arm": 50000,
+        "naive_peeking": {
+          "rejection_rate": 0.9705,
+          "median_stop_n_per_arm": 10000.0
+        },
+        "naive_final_look_only": {
+          "rejection_rate": 0.94325
+        },
+        "always_valid": {
+          "rejection_rate": 0.7345,
+          "median_stop_n_per_arm": 25000.0
+        },
+        "cs_coverage_all_looks": 0.978,
+        "final_cs_half_width": 0.004488695101506424,
+        "final_naive_ci_half_width": 0.0027647301871447745,
+        "final_width_ratio": 1.6235615573177975
+      }
+    }
+  }
+}
