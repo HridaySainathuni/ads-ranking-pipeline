@@ -103,3 +103,9 @@ Why: on this data the two have the same AUC, and the tree model scores 20 ads in
 Choice: the scaling benchmark measures the default model and a compute-heavy version.
 Alternative: report only the default model.
 Why: the default model gets slower with 2 processes, and reporting that alone would hide where data parallelism does help. Showing both makes the tradeoff clear: DDP pays off once compute per step outweighs the all-reduce.
+
+## Always-valid sequential testing over alpha spending
+
+Choice: mixture sequential probability ratio test (mSPRT) always-valid p-values and confidence sequences in adrank/sequential.py, with tau set to the smallest effect worth detecting before any data is read.
+Alternative: alpha spending (for example O'Brien-Fleming boundaries) at a pre-specified schedule of looks, or simply forbidding peeking.
+Why: alpha spending needs the number and timing of looks and the maximum sample size fixed in advance, and the guarantee breaks if the schedule slips. The mSPRT guarantee holds at any look, including looks nobody planned, which matches how experiment dashboards are actually read. The cost is real and measured in reports/sequential_peeking.json: the confidence sequence is about 1.56x as wide as a fixed-horizon interval at the same sample size, power at a +10% relative effect is 76.8% against 94.3% for a single final read, and the false-positive rate comes in at 1.9% against the 5% budget, so the test is conservative. In exchange, naive peeking at 50 looks runs a 32.7% false-positive rate on the same simulated data, and the always-valid rule can stop early, at a median of 26,000 users per arm under that effect instead of the full 50,000. The variance is plug-in, so the guarantee is the normal approximation, stated in the README rather than claimed as exact.
