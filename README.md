@@ -52,6 +52,28 @@ The A/B readout above is a fixed-horizon analysis: valid only if read once, at t
 - Tau, the prior scale of the effect, is set to 0.5 percentage points before looking at data, the smallest lift worth detecting here. Halving or doubling it keeps the false-positive rate under 5% and moves power between 72.4% and 76.8%, so tau tunes power, not validity.
 - These are simulated Bernoulli users with a plug-in variance, so the guarantee is the normal approximation, not an exact finite-sample bound.
 
+### Drift and calibration monitoring
+
+A model can get worse with no code change: the traffic mix shifts, or users stop clicking the way they used to. `adrank/drift.py` compares each day with a reference window on feature drift (population stability index and the Kolmogorov-Smirnov statistic per feature) and calibration drift (predicted over observed clicks, and expected calibration error, overall and by device and slot). `python bench/drift_monitoring.py` simulates a 7-day reference window and 7 monitored days of 20,000 impressions each, with day 11 drifted: the Android share rises from 50% to 72%, bids and the user historical-CTR feature shift up, and Android users click less than the model expects while iOS stays calibrated ([reports/drift_monitoring.json](reports/drift_monitoring.json)):
+
+| Feature, drifted day | PSI | KS | Status |
+| --- | --- | --- | --- |
+| user_ctr_7d | 0.592 | 0.315 | alert |
+| log_bid | 0.545 | 0.297 | alert |
+| is_android | 0.207 | 0.220 | alert |
+| slot | 0.034 | 0.081 | warn |
+| ad_ctr_7d (control, did not move) | 0.0001 | 0.003 | ok |
+
+| Calibration, drifted day | Predicted / observed | ECE | Status |
+| --- | --- | --- | --- |
+| Overall | 1.48 | 0.0168 | alert |
+| Android | 1.78 | 0.0237 | alert |
+| iOS | 0.98 | 0.0032 | ok |
+
+- The 6 stable days produce no alerts. Their largest feature PSI is 0.0012 and largest KS is 0.012, far under the warn cutoffs of 0.10 and 0.05. One stable day warns on the slot 1 calibration segment (ratio 0.86), which is segment noise at a few hundred clicks per segment. That is why warn logs and only alert pages.
+- The segment cut localizes the problem. Overall calibration alerts at 1.48, but iOS is fine at 0.98, so the fix belongs to Android, not to a global recalibration that would break iOS pricing.
+- Thresholds are heuristics, not significance tests: PSI warn at 0.10 and alert at 0.25 (the usual scorecard rules of thumb), KS warn at 0.05 and alert at 0.10, calibration ratio warn outside 0.90 to 1.10 and alert outside 0.80 to 1.25, ECE warn at 0.01 and alert at 0.02. They are tuned for days with tens of thousands of impressions. All of this data is simulated.
+
 ### Serving and deployment
 
 | | Server model | Mobile model |
@@ -142,6 +164,7 @@ adrank/
   serving.py        # FastAPI ranking service
   experiment.py     # simulated A/B test and its analysis
   sequential.py     # always-valid sequential testing (mSPRT) and peeking simulation
+  drift.py          # feature drift (PSI, KS) and calibration drift by day and segment
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
   train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
@@ -242,6 +265,14 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
 
 `adrank/sequential.py` covers the other way experiments go wrong in practice: reading the dashboard every day. It returns an always-valid p-value and a confidence sequence for the difference in per-user means, so a test can be peeked at after every batch and stopped the first time the p-value reaches alpha, with the false-positive rate still controlled. The simulation in `bench/sequential_peeking.py` measures the naive alternative on the same runs.
 
+## Drift and calibration monitoring
+
+`adrank/drift.py` watches the model after it ships. Each monitored day is compared with the pooled reference window the model was trained and calibrated on:
+
+- Feature drift per feature: PSI over reference-quantile bins (one bin per value for binary and categorical features, so a share shift in `is_android` is visible) and the two-sample KS statistic, which needs no binning and catches shifts inside PSI bins.
+- Calibration drift overall and by segment (device and slot in the simulation): predicted clicks over observed clicks, and ECE over equal-width probability bins. Segment cuts matter because an overall ratio near 1.0 can hide one segment overpredicting and another underpredicting, and auction prices depend on predicted CTR directly, so miscalibration misprices even when ranking is unchanged.
+- Warn and alert thresholds on every metric, and a JSON report per day with an alerts list, worst first. `bench/drift_monitoring.py` simulates stable days plus one drifted day and writes `reports/drift_monitoring.json`, so the false-alarm behavior of the thresholds is measured on stable data instead of assumed.
+
 ## Running locally
 
 1. Spark needs Java 17 or 21. Check with `java -version`.
@@ -279,10 +310,11 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
    python scripts/benchmark_serving.py
    ```
 
-6. Optionally, rerun the sequential-testing simulation:
+6. Optionally, rerun the sequential-testing and drift-monitoring simulations:
 
    ```bash
    python bench/sequential_peeking.py
+   python bench/drift_monitoring.py
    ```
 
 ## Tests and CI
@@ -293,7 +325,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
@@ -301,6 +333,7 @@ The tests cover point-in-time correctness with exact values, auction pricing, as
 - The A/B lift is large because the control policy has no personalization. A real test would compare two personalized models and expect a much smaller lift.
 - Spark runs in local mode, and DDP runs as 2 processes on one 2-core machine. The code is written for a cluster, but it has not run on one. The scaling numbers show where data parallelism helps, not how it scales across nodes.
 - Sequential inference uses a plug-in variance, so its guarantee is the normal approximation. The peeking numbers come from simulated Bernoulli users at a fixed 5% CTR, not from the full marketplace simulation.
+- Drift monitoring is proven on a simulated drifted day with a known cause, not on production traffic. Its thresholds are heuristics tuned for 20,000 impressions a day, and small segments warn from noise, so they need retuning at a different scale.
 - The deep ranker is not served. The service uses the tree model, which is as accurate here and much faster to score.
 
 ## Next steps

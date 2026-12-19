@@ -1,0 +1,866 @@
+{
+  "note": "simulated days, reference window days 0-6, monitored days 7-13, day 11 drifted",
+  "seed": 7,
+  "n_per_day": 20000,
+  "reference_days": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "thresholds": {
+    "psi_warn": 0.1,
+    "psi_alert": 0.25,
+    "ks_warn": 0.05,
+    "ks_alert": 0.1,
+    "ece_warn": 0.01,
+    "ece_alert": 0.02,
+    "ratio_warn_low": 0.9,
+    "ratio_warn_high": 1.1,
+    "ratio_alert_low": 0.8,
+    "ratio_alert_high": 1.25
+  },
+  "summary": {
+    "stable_days": 6,
+    "stable_status_counts": {
+      "ok": 5,
+      "warn": 1,
+      "alert": 0
+    },
+    "stable_max_psi": 0.001195599826032468,
+    "stable_max_ks": 0.011750000000000038,
+    "stable_alerts": [
+      {
+        "day": 8,
+        "scope": "calibration:slot=1",
+        "status": "warn",
+        "calibration_ratio": 0.8628691132335339,
+        "ece": 0.005021830371559059
+      }
+    ],
+    "drifted_day": 11,
+    "drifted_status": "alert",
+    "drifted_alert_scopes": [
+      "calibration:device=android",
+      "calibration:overall",
+      "calibration:slot=0",
+      "calibration:slot=1",
+      "calibration:slot=2",
+      "feature:is_android",
+      "feature:log_bid",
+      "feature:user_ctr_7d"
+    ],
+    "drifted_warn_scopes": [
+      "feature:slot"
+    ]
+  },
+  "days": [
+    {
+      "day": 7,
+      "drifted": false,
+      "n": 20000,
+      "overall_status": "ok",
+      "features": {
+        "ad_ctr_7d": {
+          "psi": 0.00030409589226930255,
+          "ks": 0.00900714285714277,
+          "reference_mean": 0.04102881460184715,
+          "current_mean": 0.04125416777013274,
+          "status": "ok"
+        },
+        "is_android": {
+          "psi": 2.387064448848168e-05,
+          "ks": 0.00244285714285708,
+          "reference_mean": 0.49919285714285716,
+          "current_mean": 0.49675,
+          "status": "ok"
+        },
+        "log_bid": {
+          "psi": 0.00018394521758560175,
+          "ks": 0.0038571428571428576,
+          "reference_mean": -0.20107534464332635,
+          "current_mean": -0.2037323984008783,
+          "status": "ok"
+        },
+        "slot": {
+          "psi": 2.5342970799971596e-05,
+          "ks": 0.0022499999999999742,
+          "reference_mean": 1.0008857142857144,
+          "current_mean": 0.99685,
+          "status": "ok"
+        },
+        "user_ctr_7d": {
+          "psi": 0.00044562448236629365,
+          "ks": 0.00519285714285711,
+          "reference_mean": 0.033264915209662294,
+          "current_mean": 0.03322950713943283,
+          "status": "ok"
+        }
+      },
+      "calibration": {
+        "overall": {
+          "n": 20000,
+          "clicks": 662,
+          "observed_ctr": 0.0331,
+          "mean_predicted": 0.03233166033497552,
+          "calibration_ratio": 0.976787321298354,
+          "ece": 0.0009101328703816785,
+          "status": "ok"
+        },
+        "segments": {
+          "device": {
+            "android": {
+              "n": 9935,
+              "clicks": 348,
+              "observed_ctr": 0.0350276799194766,
+              "mean_predicted": 0.0346170732192504,
+              "calibration_ratio": 0.9882776506702665,
+              "ece": 0.0007037205591476764,
+              "status": "ok"
+            },
+            "ios": {
+              "n": 10065,
+              "clicks": 314,
+              "observed_ctr": 0.031197218082463986,
+              "mean_predicted": 0.030075765947963996,
+              "calibration_ratio": 0.9640528161345785,
+              "ece": 0.001121452134499987,
+              "status": "ok"
+            }
+          },
+          "slot": {
+            "0": {
+              "n": 6715,
+              "clicks": 304,
+              "observed_ctr": 0.04527177959791512,
+              "mean_predicted": 0.043564370803967,
+              "calibration_ratio": 0.9622853616731527,
+              "ece": 0.002127805578722838,
+              "status": "ok"
+            },
+            "1": {
+              "n": 6633,
+              "clicks": 204,
+              "observed_ctr": 0.03075531433740389,
+              "mean_predicted": 0.030994327949937922,
+              "calibration_ratio": 1.0077714573134227,
+              "ece": 0.0002390136125340298,
+              "status": "ok"
+            },
+            "2": {
+              "n": 6652,
+              "clicks": 154,
+              "observed_ctr": 0.023150932050511126,
+              "mean_predicted": 0.022326079293285284,
+              "calibration_ratio": 0.9643706458372319,
+              "ece": 0.0008248527572258394,
+              "status": "ok"
+            }
+          }
+        }
+      },
+      "alerts": []
+    },
+    {
+      "day": 8,
+      "drifted": false,
+      "n": 20000,
+      "overall_status": "warn",
+      "features": {
+        "ad_ctr_7d": {
+          "psi": 0.0007249100294665237,
+          "ks": 0.011750000000000038,
+          "reference_mean": 0.04102881460184715,
+          "current_mean": 0.04144189816671808,
+          "status": "ok"
+        },
+        "is_android": {
+          "psi": 1.2416341691225897e-06,
+          "ks": 0.0005571428571429227,
+          "reference_mean": 0.49919285714285716,
+          "current_mean": 0.49975,
+          "status": "ok"
+        },
+        "log_bid": {
+          "psi": 0.0004981846099087098,
+          "ks": 0.007064285714285717,
+          "reference_mean": -0.20107534464332635,
+          "current_mean": -0.20206580121473158,
+          "status": "ok"
+        },
+        "slot": {
+          "psi": 2.9432080964891847e-05,
+          "ks": 0.0024999999999999467,
+          "reference_mean": 1.0008857142857144,
+          "current_mean": 0.9976,
+          "status": "ok"
+        },
+        "user_ctr_7d": {
+          "psi": 0.0004290948151039889,
+          "ks": 0.006692857142857167,
+          "reference_mean": 0.033264915209662294,
+          "current_mean": 0.03341234855370401,
+          "status": "ok"
+        }
+      },
+      "calibration": {
+        "overall": {
+          "n": 20000,
+          "clicks": 671,
+          "observed_ctr": 0.03355,
+          "mean_predicted": 0.03251521065583724,
+          "calibration_ratio": 0.9691568004720489,
+          "ece": 0.0010347893441627581,
+          "status": "ok"
+        },
+        "segments": {
+          "device": {
+            "android": {
+              "n": 9995,
+              "clicks": 370,
+              "observed_ctr": 0.03701850925462731,
+              "mean_predicted": 0.034825414929452646,
+              "calibration_ratio": 0.9407568168104843,
+              "ece": 0.0022490635581381645,
+              "status": "ok"
+            },
+            "ios": {
+              "n": 10005,
+              "clicks": 301,
+              "observed_ctr": 0.03008495752123938,
+              "mean_predicted": 0.030207315431970572,
+              "calibration_ratio": 1.00406707939158,
+              "ece": 0.00022494340805764786,
+              "status": "ok"
+            }
+          },
+          "slot": {
+            "0": {
+              "n": 6695,
+              "clicks": 295,
+              "observed_ctr": 0.044062733383121735,
+              "mean_predicted": 0.04394450736557782,
+              "calibration_ratio": 0.9973168705509949,
+              "ece": 0.0014010229440241909,
+              "status": "ok"
+            },
+            "1": {
+              "n": 6658,
+              "clicks": 240,
+              "observed_ctr": 0.036046860919194956,
+              "mean_predicted": 0.031103722916198277,
+              "calibration_ratio": 0.8628691132335339,
+              "ece": 0.005021830371559059,
+              "status": "warn"
+            },
+            "2": {
+              "n": 6647,
+              "clicks": 136,
+              "observed_ctr": 0.020460358056265986,
+              "mean_predicted": 0.02241720311842232,
+              "calibration_ratio": 1.095640802412891,
+              "ece": 0.002088810550266822,
+              "status": "ok"
+            }
+          }
+        }
+      },
+      "alerts": [
+        {
+          "scope": "calibration:slot=1",
+          "status": "warn",
+          "calibration_ratio": 0.8628691132335339,
+          "ece": 0.005021830371559059
+        }
+      ]
+    },
+    {
+      "day": 9,
+      "drifted": false,
+      "n": 20000,
+      "overall_status": "ok",
+      "features": {
+        "ad_ctr_7d": {
+          "psi": 0.00025610501910101695,
+          "ks": 0.004671428571428549,
+          "reference_mean": 0.04102881460184715,
+          "current_mean": 0.041151056124999065,
+          "status": "ok"
+        },
+        "is_android": {
+          "psi": 8.074661624142378e-05,
+          "ks": 0.004492857142857076,
+          "reference_mean": 0.49919285714285716,
+          "current_mean": 0.4947,
+          "status": "ok"
+        },
+        "log_bid": {
+          "psi": 0.000418907791468687,
+          "ks": 0.006592857142857178,
+          "reference_mean": -0.20107534464332635,
+          "current_mean": -0.20517901047196355,
+          "status": "ok"
+        },
+        "slot": {
+          "psi": 1.716391748472667e-05,
+          "ks": 0.0014857142857143124,
+          "reference_mean": 1.0008857142857144,
+          "current_mean": 0.99975,
+          "status": "ok"
+        },
+        "user_ctr_7d": {
+          "psi": 0.001195599826032468,
+          "ks": 0.010050000000000003,
+          "reference_mean": 0.033264915209662294,
+          "current_mean": 0.033869946980875205,
+          "status": "ok"
+        }
+      },
+      "calibration": {
+        "overall": {
+          "n": 20000,
+          "clicks": 659,
+          "observed_ctr": 0.03295,
+          "mean_predicted": 0.03254765102497605,
+          "calibration_ratio": 0.9877891054620956,
+          "ece": 0.000458115999218955,
+          "status": "ok"
+        },
+        "segments": {
+          "device": {
+            "android": {
+              "n": 9894,
+              "clicks": 358,
+              "observed_ctr": 0.03618354558318173,
+              "mean_predicted": 0.034994927264478615,
+              "calibration_ratio": 0.9671503082534956,
+              "ece": 0.0012894953530934352,
+              "status": "ok"
+            },
+            "ios": {
+              "n": 10106,
+              "clicks": 301,
+              "observed_ctr": 0.029784286562438155,
+              "mean_predicted": 0.030151712858180264,
+              "calibration_ratio": 1.0123362463281387,
+              "ece": 0.0003674262957421067,
+              "status": "ok"
+            }
+          },
+          "slot": {
+            "0": {
+              "n": 6709,
+              "clicks": 288,
+              "observed_ctr": 0.04292741094052765,
+              "mean_predicted": 0.043794558174228206,
+              "calibration_ratio": 1.0202003152461703,
+              "ece": 0.0008671472337005541,
+              "status": "ok"
+            },
+            "1": {
+              "n": 6587,
+              "clicks": 221,
+              "observed_ctr": 0.03355093365720358,
+              "mean_predicted": 0.03147231420886311,
+              "calibration_ratio": 0.938045853818015,
+              "ece": 0.0023066950368672624,
+              "status": "ok"
+            },
+            "2": {
+              "n": 6704,
+              "clicks": 150,
+              "observed_ctr": 0.02237470167064439,
+              "mean_predicted": 0.02234892541987512,
+              "calibration_ratio": 0.9988479734322854,
+              "ece": 0.00037487669114298714,
+              "status": "ok"
+            }
+          }
+        }
+      },
+      "alerts": []
+    },
+    {
+      "day": 10,
+      "drifted": false,
+      "n": 20000,
+      "overall_status": "ok",
+      "features": {
+        "ad_ctr_7d": {
+          "psi": 0.0004087192628954444,
+          "ks": 0.008228571428571418,
+          "reference_mean": 0.04102881460184715,
+          "current_mean": 0.04126653557159477,
+          "status": "ok"
+        },
+        "is_android": {
+          "psi": 3.9511228340367104e-05,
+          "ks": 0.003142857142857114,
+          "reference_mean": 0.49919285714285716,
+          "current_mean": 0.49605,
+          "status": "ok"
+        },
+        "log_bid": {
+          "psi": 0.0005030799422063153,
+          "ks": 0.006814285714285662,
+          "reference_mean": -0.20107534464332635,
+          "current_mean": -0.20405315714804076,
+          "status": "ok"
+        },
+        "slot": {
+          "psi": 9.393963379035731e-05,
+          "ks": 0.002864285714285708,
+          "reference_mean": 1.0008857142857144,
+          "current_mean": 1.0021,
+          "status": "ok"
+        },
+        "user_ctr_7d": {
+          "psi": 0.0007353937698372785,
+          "ks": 0.005228571428571416,
+          "reference_mean": 0.033264915209662294,
+          "current_mean": 0.03325941636282956,
+          "status": "ok"
+        }
+      },
+      "calibration": {
+        "overall": {
+          "n": 20000,
+          "clicks": 658,
+          "observed_ctr": 0.0329,
+          "mean_predicted": 0.03230313866994762,
+          "calibration_ratio": 0.9818583182354899,
+          "ece": 0.0005968613300523815,
+          "status": "ok"
+        },
+        "segments": {
+          "device": {
+            "android": {
+              "n": 9921,
+              "clicks": 372,
+              "observed_ctr": 0.03749622013909888,
+              "mean_predicted": 0.034551529914460546,
+              "calibration_ratio": 0.9214670115090406,
+              "ece": 0.0029446902246383438,
+              "status": "ok"
+            },
+            "ios": {
+              "n": 10079,
+              "clicks": 286,
+              "observed_ctr": 0.028375830935608692,
+              "mean_predicted": 0.030089993562614277,
+              "calibration_ratio": 1.0604092486628995,
+              "ece": 0.0017141626270055852,
+              "status": "ok"
+            }
+          },
+          "slot": {
+            "0": {
+              "n": 6622,
+              "clicks": 294,
+              "observed_ctr": 0.04439746300211417,
+              "mean_predicted": 0.043384802533803765,
+              "calibration_ratio": 0.9771910284994847,
+              "ece": 0.0014703346118614344,
+              "status": "ok"
+            },
+            "1": {
+              "n": 6714,
+              "clicks": 206,
+              "observed_ctr": 0.030682156687518617,
+              "mean_predicted": 0.031333336463936365,
+              "calibration_ratio": 1.021223403004217,
+              "ece": 0.0015473086022398162,
+              "status": "ok"
+            },
+            "2": {
+              "n": 6664,
+              "clicks": 158,
+              "observed_ctr": 0.023709483793517408,
+              "mean_predicted": 0.022268395858528675,
+              "calibration_ratio": 0.93921892405845,
+              "ece": 0.0017258021898288686,
+              "status": "ok"
+            }
+          }
+        }
+      },
+      "alerts": []
+    },
+    {
+      "day": 11,
+      "drifted": true,
+      "n": 20000,
+      "overall_status": "alert",
+      "features": {
+        "ad_ctr_7d": {
+          "psi": 0.00013506266044266592,
+          "ks": 0.0032999999999999974,
+          "reference_mean": 0.04102881460184715,
+          "current_mean": 0.04103504931726962,
+          "status": "ok"
+        },
+        "is_android": {
+          "psi": 0.2072199445472554,
+          "ks": 0.21980714285714287,
+          "reference_mean": 0.49919285714285716,
+          "current_mean": 0.719,
+          "status": "alert"
+        },
+        "log_bid": {
+          "psi": 0.5445002161609933,
+          "ks": 0.2973357142857143,
+          "reference_mean": -0.20107534464332635,
+          "current_mean": 0.25821369014519885,
+          "status": "alert"
+        },
+        "slot": {
+          "psi": 0.03425245717313764,
+          "ks": 0.08081428571428573,
+          "reference_mean": 1.0008857142857144,
+          "current_mean": 1.145,
+          "status": "warn"
+        },
+        "user_ctr_7d": {
+          "psi": 0.5921902755074355,
+          "ks": 0.3152642857142858,
+          "reference_mean": 0.033264915209662294,
+          "current_mean": 0.05970835798146861,
+          "status": "alert"
+        }
+      },
+      "calibration": {
+        "overall": {
+          "n": 20000,
+          "clicks": 700,
+          "observed_ctr": 0.035,
+          "mean_predicted": 0.051761875766337416,
+          "calibration_ratio": 1.478910736181069,
+          "ece": 0.016844784596027212,
+          "status": "alert"
+        },
+        "segments": {
+          "device": {
+            "android": {
+              "n": 14380,
+              "clicks": 434,
+              "observed_ctr": 0.030180806675938802,
+              "mean_predicted": 0.05379274980021096,
+              "calibration_ratio": 1.7823496362374047,
+              "ece": 0.023727254431212066,
+              "status": "alert"
+            },
+            "ios": {
+              "n": 5620,
+              "clicks": 266,
+              "observed_ctr": 0.047330960854092524,
+              "mean_predicted": 0.04656544007112361,
+              "calibration_ratio": 0.9838262150365213,
+              "ece": 0.0031754565681995912,
+              "status": "ok"
+            }
+          },
+          "slot": {
+            "0": {
+              "n": 5063,
+              "clicks": 259,
+              "observed_ctr": 0.05115544143788268,
+              "mean_predicted": 0.07206741454854132,
+              "calibration_ratio": 1.408792740769362,
+              "ece": 0.02091197311065866,
+              "status": "alert"
+            },
+            "1": {
+              "n": 6974,
+              "clicks": 251,
+              "observed_ctr": 0.03599082305706911,
+              "mean_predicted": 0.05266133155352851,
+              "calibration_ratio": 1.4631877540012266,
+              "ece": 0.016830491103032804,
+              "status": "alert"
+            },
+            "2": {
+              "n": 7963,
+              "clicks": 190,
+              "observed_ctr": 0.02386035413788773,
+              "mean_predicted": 0.03806355258234028,
+              "calibration_ratio": 1.5952635221746085,
+              "ece": 0.014867092639158586,
+              "status": "alert"
+            }
+          }
+        }
+      },
+      "alerts": [
+        {
+          "scope": "calibration:device=android",
+          "status": "alert",
+          "calibration_ratio": 1.7823496362374047,
+          "ece": 0.023727254431212066
+        },
+        {
+          "scope": "calibration:overall",
+          "status": "alert",
+          "calibration_ratio": 1.478910736181069,
+          "ece": 0.016844784596027212
+        },
+        {
+          "scope": "calibration:slot=0",
+          "status": "alert",
+          "calibration_ratio": 1.408792740769362,
+          "ece": 0.02091197311065866
+        },
+        {
+          "scope": "calibration:slot=1",
+          "status": "alert",
+          "calibration_ratio": 1.4631877540012266,
+          "ece": 0.016830491103032804
+        },
+        {
+          "scope": "calibration:slot=2",
+          "status": "alert",
+          "calibration_ratio": 1.5952635221746085,
+          "ece": 0.014867092639158586
+        },
+        {
+          "scope": "feature:is_android",
+          "status": "alert",
+          "psi": 0.2072199445472554,
+          "ks": 0.21980714285714287
+        },
+        {
+          "scope": "feature:log_bid",
+          "status": "alert",
+          "psi": 0.5445002161609933,
+          "ks": 0.2973357142857143
+        },
+        {
+          "scope": "feature:user_ctr_7d",
+          "status": "alert",
+          "psi": 0.5921902755074355,
+          "ks": 0.3152642857142858
+        },
+        {
+          "scope": "feature:slot",
+          "status": "warn",
+          "psi": 0.03425245717313764,
+          "ks": 0.08081428571428573
+        }
+      ]
+    },
+    {
+      "day": 12,
+      "drifted": false,
+      "n": 20000,
+      "overall_status": "ok",
+      "features": {
+        "ad_ctr_7d": {
+          "psi": 0.0003235878343361954,
+          "ks": 0.008050000000000002,
+          "reference_mean": 0.04102881460184715,
+          "current_mean": 0.04092325699077264,
+          "status": "ok"
+        },
+        "is_android": {
+          "psi": 6.377397666842459e-05,
+          "ks": 0.003992857142857131,
+          "reference_mean": 0.49919285714285716,
+          "current_mean": 0.4952,
+          "status": "ok"
+        },
+        "log_bid": {
+          "psi": 0.0006604534152484774,
+          "ks": 0.005664285714285677,
+          "reference_mean": -0.20107534464332635,
+          "current_mean": -0.20347240775564515,
+          "status": "ok"
+        },
+        "slot": {
+          "psi": 5.1448697352563145e-05,
+          "ks": 0.002964285714285697,
+          "reference_mean": 1.0008857142857144,
+          "current_mean": 1.00675,
+          "status": "ok"
+        },
+        "user_ctr_7d": {
+          "psi": 0.0005581620140808542,
+          "ks": 0.0071428571428571175,
+          "reference_mean": 0.033264915209662294,
+          "current_mean": 0.033058309272910806,
+          "status": "ok"
+        }
+      },
+      "calibration": {
+        "overall": {
+          "n": 20000,
+          "clicks": 644,
+          "observed_ctr": 0.0322,
+          "mean_predicted": 0.03207392823121889,
+          "calibration_ratio": 0.9960847276776055,
+          "ece": 0.00017614734678958534,
+          "status": "ok"
+        },
+        "segments": {
+          "device": {
+            "android": {
+              "n": 9904,
+              "clicks": 361,
+              "observed_ctr": 0.03644991922455573,
+              "mean_predicted": 0.03440477779859821,
+              "calibration_ratio": 0.9438917432612651,
+              "ece": 0.0020867801646294246,
+              "status": "ok"
+            },
+            "ios": {
+              "n": 10096,
+              "clicks": 283,
+              "observed_ctr": 0.028030903328050714,
+              "mean_predicted": 0.029787405438496558,
+              "calibration_ratio": 1.0626630576221245,
+              "ece": 0.0018938706549722945,
+              "status": "ok"
+            }
+          },
+          "slot": {
+            "0": {
+              "n": 6620,
+              "clicks": 280,
+              "observed_ctr": 0.04229607250755287,
+              "mean_predicted": 0.043297131732932224,
+              "calibration_ratio": 1.0236679002571833,
+              "ece": 0.0015143253324609463,
+              "status": "ok"
+            },
+            "1": {
+              "n": 6625,
+              "clicks": 208,
+              "observed_ctr": 0.03139622641509434,
+              "mean_predicted": 0.031145504314914127,
+              "calibration_ratio": 0.9920142600303178,
+              "ece": 0.0002507221001802085,
+              "status": "ok"
+            },
+            "2": {
+              "n": 6755,
+              "clicks": 156,
+              "observed_ctr": 0.0230940044411547,
+              "mean_predicted": 0.021985579047529312,
+              "calibration_ratio": 0.9520037593978237,
+              "ece": 0.0012734897135322182,
+              "status": "ok"
+            }
+          }
+        }
+      },
+      "alerts": []
+    },
+    {
+      "day": 13,
+      "drifted": false,
+      "n": 20000,
+      "overall_status": "ok",
+      "features": {
+        "ad_ctr_7d": {
+          "psi": 0.0005459242059362206,
+          "ks": 0.006035714285714255,
+          "reference_mean": 0.04102881460184715,
+          "current_mean": 0.04096104908358099,
+          "status": "ok"
+        },
+        "is_android": {
+          "psi": 0.00021947444064612402,
+          "ks": 0.00740714285714289,
+          "reference_mean": 0.49919285714285716,
+          "current_mean": 0.5066,
+          "status": "ok"
+        },
+        "log_bid": {
+          "psi": 0.0006864042319366328,
+          "ks": 0.008942857142857141,
+          "reference_mean": -0.20107534464332635,
+          "current_mean": -0.20655786755948224,
+          "status": "ok"
+        },
+        "slot": {
+          "psi": 0.00012189338718668352,
+          "ks": 0.0026000000000000467,
+          "reference_mean": 1.0008857142857144,
+          "current_mean": 1.0009,
+          "status": "ok"
+        },
+        "user_ctr_7d": {
+          "psi": 0.0004909183527576577,
+          "ks": 0.005828571428571405,
+          "reference_mean": 0.033264915209662294,
+          "current_mean": 0.03339534578005282,
+          "status": "ok"
+        }
+      },
+      "calibration": {
+        "overall": {
+          "n": 20000,
+          "clicks": 662,
+          "observed_ctr": 0.0331,
+          "mean_predicted": 0.032296532895523776,
+          "calibration_ratio": 0.9757260693511716,
+          "ece": 0.0008034671044762198,
+          "status": "ok"
+        },
+        "segments": {
+          "device": {
+            "android": {
+              "n": 10132,
+              "clicks": 354,
+              "observed_ctr": 0.03493880773786025,
+              "mean_predicted": 0.03446227542434143,
+              "calibration_ratio": 0.9863609451961225,
+              "ece": 0.000581472327500378,
+              "status": "ok"
+            },
+            "ios": {
+              "n": 9868,
+              "clicks": 308,
+              "observed_ctr": 0.031211998378597488,
+              "mean_predicted": 0.03007284995045077,
+              "calibration_ratio": 0.9635028678930135,
+              "ece": 0.001139148428146716,
+              "status": "ok"
+            }
+          },
+          "slot": {
+            "0": {
+              "n": 6731,
+              "clicks": 300,
+              "observed_ctr": 0.04456990046055564,
+              "mean_predicted": 0.04336430787703019,
+              "calibration_ratio": 0.972950521067634,
+              "ece": 0.0012055925835254544,
+              "status": "ok"
+            },
+            "1": {
+              "n": 6520,
+              "clicks": 204,
+              "observed_ctr": 0.03128834355828221,
+              "mean_predicted": 0.0314423029188986,
+              "calibration_ratio": 1.0049206619177398,
+              "ece": 0.00034073779397925477,
+              "status": "ok"
+            },
+            "2": {
+              "n": 6749,
+              "clicks": 158,
+              "observed_ctr": 0.02341087568528671,
+              "mean_predicted": 0.022083521493401464,
+              "calibration_ratio": 0.9433018136643448,
+              "ece": 0.001327354191885247,
+              "status": "ok"
+            }
+          }
+        }
+      },
+      "alerts": []
+    }
+  ]
+}
