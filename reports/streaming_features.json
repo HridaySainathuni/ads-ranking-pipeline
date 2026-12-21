@@ -1,0 +1,155 @@
+{
+  "note": "simulated impression stream, click labels arrive with the event, no delayed labels",
+  "seed": 11,
+  "events": 200000,
+  "days": 7.0,
+  "global_ctr": 0.049095,
+  "half_life_hours": 48.0,
+  "prior_imps": 50.0,
+  "update_latency_us_per_event": {
+    "method": "chunk timing, 1000 updates per chunk, divided by chunk size",
+    "p50": 3.253720999964571,
+    "p95": 3.9312480000489805,
+    "p99": 5.293036519942361,
+    "mean": 3.966864980002356
+  },
+  "throughput_events_per_second": 252088.23719515812,
+  "parity_by_day_boundary": [
+    {
+      "day": 1,
+      "entities_compared": 44555,
+      "only_in_streaming": 0,
+      "only_in_batch": 0,
+      "ctr_abs_err_max": 1.3877787807814457e-16,
+      "ctr_abs_err_mean": 1.7563320839706826e-19,
+      "log_imps_abs_err_max": 1.7763568394002505e-15,
+      "log_imps_abs_err_mean": 1.423567307750762e-17
+    },
+    {
+      "day": 2,
+      "entities_compared": 73006,
+      "only_in_streaming": 0,
+      "only_in_batch": 0,
+      "ctr_abs_err_max": 1.5265566588595902e-16,
+      "ctr_abs_err_mean": 2.1000309674113115e-19,
+      "log_imps_abs_err_max": 1.7763568394002505e-15,
+      "log_imps_abs_err_mean": 1.848597524497083e-17
+    },
+    {
+      "day": 3,
+      "entities_compared": 96625,
+      "only_in_streaming": 0,
+      "only_in_batch": 0,
+      "ctr_abs_err_max": 1.942890293094024e-16,
+      "ctr_abs_err_mean": 2.2380401398734157e-19,
+      "log_imps_abs_err_max": 3.552713678800501e-15,
+      "log_imps_abs_err_mean": 1.9009086384888578e-17
+    },
+    {
+      "day": 4,
+      "entities_compared": 117386,
+      "only_in_streaming": 0,
+      "only_in_batch": 0,
+      "ctr_abs_err_max": 3.7470027081099033e-16,
+      "ctr_abs_err_mean": 2.1532938994818852e-19,
+      "log_imps_abs_err_max": 3.552713678800501e-15,
+      "log_imps_abs_err_mean": 1.9342788908491124e-17
+    },
+    {
+      "day": 5,
+      "entities_compared": 136451,
+      "only_in_streaming": 0,
+      "only_in_batch": 0,
+      "ctr_abs_err_max": 3.3306690738754696e-16,
+      "ctr_abs_err_mean": 2.210691495391071e-19,
+      "log_imps_abs_err_max": 3.552713678800501e-15,
+      "log_imps_abs_err_mean": 1.9413504750830873e-17
+    },
+    {
+      "day": 6,
+      "entities_compared": 153737,
+      "only_in_streaming": 0,
+      "only_in_batch": 0,
+      "ctr_abs_err_max": 3.0531133177191805e-16,
+      "ctr_abs_err_mean": 2.2287580801950016e-19,
+      "log_imps_abs_err_max": 4.440892098500626e-15,
+      "log_imps_abs_err_mean": 1.8961504648735555e-17
+    }
+  ],
+  "parity_final": {
+    "entities_compared": 169659,
+    "only_in_streaming": 0,
+    "only_in_batch": 0,
+    "ctr_abs_err_max": 4.718447854656915e-16,
+    "ctr_abs_err_mean": 2.0143810349123286e-19,
+    "log_imps_abs_err_max": 5.329070518200751e-15,
+    "log_imps_abs_err_mean": 1.9057817564594033e-17
+  },
+  "staleness_at_query": {
+    "query_day": 7.0,
+    "streaming": {
+      "user": {
+        "entities": 19999,
+        "age_p50_hours": 11.520990479816716,
+        "age_p95_hours": 49.769929944882676,
+        "age_max_hours": 156.1942223293548,
+        "stale_share": 0.2366618330916546
+      },
+      "ad": {
+        "entities": 2000,
+        "age_p50_hours": 1.8366128953311838,
+        "age_p95_hours": 10.234542608021227,
+        "age_max_hours": 31.232675783534813,
+        "stale_share": 0.002
+      },
+      "advertiser": {
+        "entities": 200,
+        "age_p50_hours": 0.1313019834263994,
+        "age_p95_hours": 0.7250475174902133,
+        "age_max_hours": 4.828049787784209,
+        "stale_share": 0.0
+      },
+      "user_cat": {
+        "entities": 147460,
+        "age_p50_hours": 70.56209662981001,
+        "age_p95_hours": 156.52928787282232,
+        "age_max_hours": 167.99578920055282,
+        "stale_share": 0.8142547131425472
+      }
+    },
+    "daily_batch_snapshot_at_day_6_start": {
+      "user": {
+        "entities": 19996,
+        "age_p50_hours": 35.65015282461081,
+        "age_p95_hours": 73.83518665309823,
+        "age_max_hours": 165.11299073302052,
+        "stale_share": 1.0,
+        "entities_missing_from_snapshot": 3
+      },
+      "ad": {
+        "entities": 2000,
+        "age_p50_hours": 25.787047810804207,
+        "age_p95_hours": 34.54552532622973,
+        "age_max_hours": 60.599387484188014,
+        "stale_share": 1.0,
+        "entities_missing_from_snapshot": 0
+      },
+      "advertiser": {
+        "entities": 200,
+        "age_p50_hours": 24.12969716772522,
+        "age_p95_hours": 24.76075249275059,
+        "age_max_hours": 25.55154325217741,
+        "stale_share": 1.0,
+        "entities_missing_from_snapshot": 0
+      },
+      "user_cat": {
+        "entities": 131541,
+        "age_p50_hours": 86.1260704754591,
+        "age_p95_hours": 158.58821377176832,
+        "age_max_hours": 167.9980455119723,
+        "stale_share": 1.0,
+        "entities_missing_from_snapshot": 15919
+      }
+    }
+  }
+}
