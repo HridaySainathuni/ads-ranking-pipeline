@@ -74,6 +74,32 @@ A model can get worse with no code change: the traffic mix shifts, or users stop
 - The segment cut localizes the problem. Overall calibration alerts at 1.48, but iOS is fine at 0.98, so the fix belongs to Android, not to a global recalibration that would break iOS pricing.
 - Thresholds are heuristics, not significance tests: PSI warn at 0.10 and alert at 0.25 (the usual scorecard rules of thumb), KS warn at 0.05 and alert at 0.10, calibration ratio warn outside 0.90 to 1.10 and alert outside 0.80 to 1.25, ECE warn at 0.01 and alert at 0.02. They are tuned for days with tens of thousands of impressions. All of this data is simulated.
 
+### Streaming feature updates with decay
+
+The Spark pipeline rebuilds 7-day aggregates once a day, so serving features are up to a day stale and an event counts fully until it falls out of the window. `adrank/streaming.py` updates the same four aggregates (user, ad, advertiser, user x category) one impression at a time, with exponential decay at a 48-hour half-life and the same prior smoothing as the batch pipeline. State per entity is three numbers, decayed impressions, decayed clicks, and the anchor timestamp, and a late event folds in exactly because decay is linear, so arrival order cannot change the result. `python bench/streaming_features.py` feeds a simulated 7-day stream of 200,000 impressions (20,000 users, 2,000 ads, 4.91% CTR) through it ([reports/streaming_features.json](reports/streaming_features.json)):
+
+| Check | Result |
+| --- | --- |
+| Update latency per event, p50 / p95 / p99 | 3.25 µs / 3.93 µs / 5.29 µs |
+| Update throughput, one Python process | 252,088 events/s |
+| Parity vs batch point-in-time recomputation, day boundaries 1 to 6 and final | max CTR error 4.7e-16 over 169,659 entities |
+| Max log-impressions parity error, final | 5.3e-15 |
+
+Latency is chunk timing, 1,000 updates per chunk divided by chunk size, so p99 is a chunk average rather than a single-update tail. Parity compares against a from-scratch recomputation of the same decayed definition using only events before the query time. It is not parity with the Spark 7-day uniform window: decay changes the feature definition, so adopting these features means retraining on decayed point-in-time features, not swapping them under the current model.
+
+Staleness at the end of day 7, age of the newest event in each entity's feature, streaming against a daily batch snapshot taken at the start of day 7, the freshest a once-a-day pipeline can be at that moment:
+
+| Aggregate | Streaming p50 / p95 | Daily batch p50 / p95 | Entities missing from batch snapshot |
+| --- | --- | --- | --- |
+| user | 11.5 h / 49.8 h | 35.7 h / 73.8 h | 3 |
+| ad | 1.8 h / 10.2 h | 25.8 h / 34.5 h | 0 |
+| advertiser | 0.13 h / 0.73 h | 24.1 h / 24.8 h | 0 |
+| user_cat | 70.6 h / 156.5 h | 86.1 h / 158.6 h | 15,919 |
+
+- Streaming removes the snapshot lag, roughly 24 hours at the median for ads and advertisers, and covers entities first seen since the snapshot. 15,919 user x category pairs appear during day 7 and have no batch feature at all; streaming has them from their first impression.
+- Streaming does not fix sparsity. The median user x category feature is still 70.6 hours old because most pairs are rarely seen, and 81% are over a day old. Decay plus prior smoothing is what keeps those values sane, not freshness.
+- Click labels arrive with the impression in this simulation. Real click labels lag, so a production version needs a delayed-label join and a policy for impressions whose label has not arrived yet. All of this data is simulated.
+
 ### Serving and deployment
 
 | | Server model | Mobile model |
@@ -165,6 +191,7 @@ adrank/
   experiment.py     # simulated A/B test and its analysis
   sequential.py     # always-valid sequential testing (mSPRT) and peeking simulation
   drift.py          # feature drift (PSI, KS) and calibration drift by day and segment
+  streaming.py      # incremental decayed feature updates, batch parity, staleness
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
   train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
@@ -273,6 +300,10 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
 - Calibration drift overall and by segment (device and slot in the simulation): predicted clicks over observed clicks, and ECE over equal-width probability bins. Segment cuts matter because an overall ratio near 1.0 can hide one segment overpredicting and another underpredicting, and auction prices depend on predicted CTR directly, so miscalibration misprices even when ranking is unchanged.
 - Warn and alert thresholds on every metric, and a JSON report per day with an alerts list, worst first. `bench/drift_monitoring.py` simulates stable days plus one drifted day and writes `reports/drift_monitoring.json`, so the false-alarm behavior of the thresholds is measured on stable data instead of assumed.
 
+## Streaming feature updates
+
+`adrank/streaming.py` is the online counterpart to the daily Spark aggregates. Each impression decays the entity state to the event time (48-hour half-life), then adds one impression and the click, for the same four aggregates the batch pipeline builds. Reads decay state to the query time and apply the same prior smoothing, so unseen entities return the global CTR exactly as offline. `batch_point_in_time` recomputes the same decayed definition from the raw log with only events before the query time, and `consistency` diffs the two; `bench/streaming_features.py` runs that check at every day boundary of a simulated stream and reports update latency and feature staleness against a daily batch snapshot. Decayed features are a different definition from the 7-day windowed ones the current model trains on, so this is the update and parity machinery, not a drop-in serving swap.
+
 ## Running locally
 
 1. Spark needs Java 17 or 21. Check with `java -version`.
@@ -315,6 +346,7 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
    ```bash
    python bench/sequential_peeking.py
    python bench/drift_monitoring.py
+   python bench/streaming_features.py
    ```
 
 ## Tests and CI
@@ -325,7 +357,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
@@ -335,6 +367,7 @@ The tests cover point-in-time correctness with exact values, auction pricing, as
 - Sequential inference uses a plug-in variance, so its guarantee is the normal approximation. The peeking numbers come from simulated Bernoulli users at a fixed 5% CTR, not from the full marketplace simulation.
 - Drift monitoring is proven on a simulated drifted day with a known cause, not on production traffic. Its thresholds are heuristics tuned for 20,000 impressions a day, and small segments warn from noise, so they need retuning at a different scale.
 - The deep ranker is not served. The service uses the tree model, which is as accurate here and much faster to score.
+- Streaming features are proven for update math, parity, and staleness on a simulated stream, not wired into serving. Click labels arrive with the impression, where real labels lag, and the decayed definition differs from the 7-day window the served model trains on, so adoption needs retraining and a delayed-label join first.
 
 ## Next steps
 

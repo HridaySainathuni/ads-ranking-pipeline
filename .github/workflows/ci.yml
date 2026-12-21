@@ -43,3 +43,7 @@ jobs:
         run: |
           python bench/drift_monitoring.py
           cat reports/drift_monitoring.json
+      - name: Streaming feature parity and staleness simulation
+        run: |
+          python bench/streaming_features.py
+          cat reports/streaming_features.json
