@@ -113,6 +113,26 @@ Staleness at the end of day 7, age of the newest event in each entity's feature,
 
 The full `/rank` request with 20 candidates, including feature lookups and the auction, takes 0.34 ms at p50 and 0.77 ms at p99 inside the service ([reports/serving_benchmark.json](reports/serving_benchmark.json)).
 
+### ONNX int8 quantization: dynamic quantization does not apply to trees
+
+The usual int8 recipe, ONNX Runtime dynamic quantization, assumes MatMul or Gemm weights. The server and mobile exports are a single ai.onnx.ml TreeEnsembleClassifier node with no quantizable ops: split thresholds and leaf weights live in float attributes. `quantize_dynamic` with QInt8 fails on both graphs (`ValueError: Failed to find proper ai.onnx domain`), and `adrank/quantization.py` records that outcome instead of hiding it.
+
+What int8 can mean here is an int8 grid over those attributes: branch thresholds quantized per feature (255 levels between that feature's min and max threshold) and leaf weights on one symmetric grid (127 levels each side of zero), dequantized back into float attributes so the graph still runs. `python bench/onnx_quantization.py` trains the same server and mobile tree shapes on a simulated feature table with the same 15 columns (160,000 train rows, 40,000 test rows, 5.0% CTR) and measures parity ([reports/onnx_quantization.json](reports/onnx_quantization.json)). Absolute AUC is from that table, not the pipeline run above. The parity deltas are the result:
+
+| Model | Variant | Size | AUC | Mean / max prob. diff vs fp32 | Scoring 20 ads, p50 |
+| --- | --- | --- | --- | --- | --- |
+| Server | fp32 | 436 KB | 0.737248 | - | 70 µs |
+| Server | int8 grid | 436 KB | 0.737374 | 0.00142 / 0.1115 | 72 µs |
+| Server | fp32, hitrates dropped | 378 KB | 0.737248 | 0 / 0 | 70 µs |
+| Mobile | fp32 | 45 KB | 0.735156 | - | 20 µs |
+| Mobile | int8 grid | 45 KB | 0.735302 | 0.00029 / 0.0450 | 20 µs |
+| Mobile | fp32, hitrates dropped | 39 KB | 0.735156 | 0 / 0 | 20 µs |
+
+- AUC parity holds. The int8 grid moves AUC by about +0.0001 on both models, which is noise at 40,000 test rows. Mean probability movement is small, but the max is not: a row sitting next to a shifted threshold falls into a different leaf, so individual predictions can move by 0.11 on the server model even while ranking is unchanged. That matters for auction pricing, which uses the probability itself.
+- The int8 grid does not shrink the file or speed up inference. Attributes are still floats in the protobuf and the runtime still walks the same trees. Packed int8 storage of the quantized attributes would be about 11.8 KB instead of 47.0 KB on the server model and 1.3 KB instead of 4.9 KB on mobile, but realizing that needs a custom sidecar format and a loader that rebuilds the graph, for a saving gzip already beats: the fp32 files compress to 67 KB and 6.5 KB.
+- The free win is dropping `nodes_hitrates`, which the export carries but scoring does not use. Removing it changes no prediction, exactly 0 diff, and cuts 13% of both files. It stays in the shipped export for now because the parity check, not this bench, should gate a serving change.
+- Conclusion: do not quantize these tree models. Int8 dynamic quantization is for the deep ranker's MatMul layers if that model is ever served. For the trees, gzip for transfer and dropping hitrates are the honest size levers.
+
 ### Serving load test
 
 Concurrent clients against `/rank`, 20 candidates per request, 200 requests
@@ -192,6 +212,7 @@ adrank/
   sequential.py     # always-valid sequential testing (mSPRT) and peeking simulation
   drift.py          # feature drift (PSI, KS) and calibration drift by day and segment
   streaming.py      # incremental decayed feature updates, batch parity, staleness
+  quantization.py   # int8 grid over tree thresholds and leaf weights, dynamic quantization check
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
   train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
@@ -347,6 +368,7 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
    python bench/sequential_peeking.py
    python bench/drift_monitoring.py
    python bench/streaming_features.py
+   python bench/onnx_quantization.py
    ```
 
 ## Tests and CI
@@ -357,7 +379,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
@@ -367,6 +389,7 @@ The tests cover point-in-time correctness with exact values, auction pricing, as
 - Sequential inference uses a plug-in variance, so its guarantee is the normal approximation. The peeking numbers come from simulated Bernoulli users at a fixed 5% CTR, not from the full marketplace simulation.
 - Drift monitoring is proven on a simulated drifted day with a known cause, not on production traffic. Its thresholds are heuristics tuned for 20,000 impressions a day, and small segments warn from noise, so they need retuning at a different scale.
 - The deep ranker is not served. The service uses the tree model, which is as accurate here and much faster to score.
+- Int8 quantization is measured on a simulated feature table with the same tree shapes, not on the pipeline artifacts. Dynamic quantization does not apply to TreeEnsemble graphs, and the int8 grid result is accuracy parity only: no file-size or latency saving is claimed, because the dequantized graph is still fp32.
 - Streaming features are proven for update math, parity, and staleness on a simulated stream, not wired into serving. Click labels arrive with the impression, where real labels lag, and the decayed definition differs from the 7-day window the served model trains on, so adoption needs retraining and a delayed-label join first.
 
 ## Next steps
