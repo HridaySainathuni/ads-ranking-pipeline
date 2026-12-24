@@ -1,0 +1,157 @@
+{
+  "note": "simulated feature table, same 15 columns and server/mobile tree shapes as the pipeline; absolute AUC is from this table, parity deltas are the result",
+  "seed": 7,
+  "train_rows": 160000,
+  "test_rows": 40000,
+  "test_ctr": 0.050175,
+  "models": {
+    "server": {
+      "trees": 200,
+      "max_depth": 6,
+      "graph": {
+        "ops": {
+          "TreeEnsembleClassifier": 1
+        },
+        "quantizable_ops": [],
+        "float_attributes": {
+          "class_weights": 5977,
+          "nodes_hitrates": 11754,
+          "nodes_values": 11754
+        },
+        "size_bytes": 436388
+      },
+      "dynamic_int8": {
+        "quantizable_ops": [],
+        "ops": {
+          "TreeEnsembleClassifier": 1
+        },
+        "status": "failed",
+        "error": "ValueError: Failed to find proper ai.onnx domain"
+      },
+      "fp32": {
+        "size_bytes": 436388,
+        "auc": 0.7372479557932885,
+        "max_abs_diff_vs_fp32": 0.0,
+        "mean_abs_diff_vs_fp32": 0.0,
+        "latency_1_row": {
+          "p50_ms": 0.013139499998260362,
+          "p99_ms": 0.02466829999093534
+        },
+        "latency_20_rows": {
+          "p50_ms": 0.07048050001401407,
+          "p99_ms": 0.13120892998216455
+        }
+      },
+      "int8_grid": {
+        "size_bytes": 436388,
+        "auc": 0.7373741230568645,
+        "max_abs_diff_vs_fp32": 0.11150103807449341,
+        "mean_abs_diff_vs_fp32": 0.001423239940777421,
+        "latency_1_row": {
+          "p50_ms": 0.013084499997262355,
+          "p99_ms": 0.02363668998071944
+        },
+        "latency_20_rows": {
+          "p50_ms": 0.07170800000722011,
+          "p99_ms": 0.10330426998137893
+        },
+        "branch_thresholds_quantized": 5777,
+        "leaf_weights_quantized": 5977,
+        "threshold_grids": 15,
+        "leaf_weight_scale": 0.00245996605692886,
+        "packed_int8_bytes_estimate": 11818,
+        "fp32_attribute_bytes": 47016
+      },
+      "fp32_no_hitrates": {
+        "size_bytes": 377616,
+        "auc": 0.7372479557932885,
+        "max_abs_diff_vs_fp32": 0.0,
+        "mean_abs_diff_vs_fp32": 0.0,
+        "latency_1_row": {
+          "p50_ms": 0.012859999998227067,
+          "p99_ms": 0.02702721997650314
+        },
+        "latency_20_rows": {
+          "p50_ms": 0.07013500000141448,
+          "p99_ms": 0.092702000020779
+        },
+        "hitrates_removed": 11754
+      },
+      "gzip_fp32_bytes": 67077
+    },
+    "mobile": {
+      "trees": 40,
+      "max_depth": 4,
+      "graph": {
+        "ops": {
+          "TreeEnsembleClassifier": 1
+        },
+        "quantizable_ops": [],
+        "float_attributes": {
+          "class_weights": 629,
+          "nodes_hitrates": 1218,
+          "nodes_values": 1218
+        },
+        "size_bytes": 45198
+      },
+      "dynamic_int8": {
+        "quantizable_ops": [],
+        "ops": {
+          "TreeEnsembleClassifier": 1
+        },
+        "status": "failed",
+        "error": "ValueError: Failed to find proper ai.onnx domain"
+      },
+      "fp32": {
+        "size_bytes": 45198,
+        "auc": 0.7351560289913106,
+        "max_abs_diff_vs_fp32": 0.0,
+        "mean_abs_diff_vs_fp32": 0.0,
+        "latency_1_row": {
+          "p50_ms": 0.009314000010363088,
+          "p99_ms": 0.02260441000061063
+        },
+        "latency_20_rows": {
+          "p50_ms": 0.019869999988486597,
+          "p99_ms": 0.03137200001930295
+        }
+      },
+      "int8_grid": {
+        "size_bytes": 45198,
+        "auc": 0.735301638380374,
+        "max_abs_diff_vs_fp32": 0.04503911733627319,
+        "mean_abs_diff_vs_fp32": 0.00029079997329972684,
+        "latency_1_row": {
+          "p50_ms": 0.009153999997124629,
+          "p99_ms": 0.019041920014615233
+        },
+        "latency_20_rows": {
+          "p50_ms": 0.01997000001097149,
+          "p99_ms": 0.030486499985897808
+        },
+        "branch_thresholds_quantized": 589,
+        "leaf_weights_quantized": 629,
+        "threshold_grids": 12,
+        "leaf_weight_scale": 0.00245996605692886,
+        "packed_int8_bytes_estimate": 1270,
+        "fp32_attribute_bytes": 4872
+      },
+      "fp32_no_hitrates": {
+        "size_bytes": 39107,
+        "auc": 0.7351560289913106,
+        "max_abs_diff_vs_fp32": 0.0,
+        "mean_abs_diff_vs_fp32": 0.0,
+        "latency_1_row": {
+          "p50_ms": 0.009153999997124629,
+          "p99_ms": 0.0197074400082897
+        },
+        "latency_20_rows": {
+          "p50_ms": 0.019860000008975476,
+          "p99_ms": 0.03200871000501593
+        },
+        "hitrates_removed": 1218
+      },
+      "gzip_fp32_bytes": 6488
+    }
+  }
+}

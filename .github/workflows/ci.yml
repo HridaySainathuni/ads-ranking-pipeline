@@ -47,3 +47,7 @@ jobs:
         run: |
           python bench/streaming_features.py
           cat reports/streaming_features.json
+      - name: ONNX int8 quantization parity
+        run: |
+          python bench/onnx_quantization.py
+          cat reports/onnx_quantization.json
