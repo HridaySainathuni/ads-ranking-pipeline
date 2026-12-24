@@ -397,3 +397,7 @@ The tests cover point-in-time correctness with exact values, auction pricing, as
 - Add a two-tower retrieval stage so ranking scores a few hundred candidates out of the full ad inventory.
 - Add budget pacing so advertisers spend evenly through the day.
 - Train with an exploration policy and inverse propensity weighting to correct for the logging policy's bias.
+
+[docs/ROADMAP.md](docs/ROADMAP.md) plans these and the rest of the advanced
+features by job family, with implementation sketches, tests, bench scripts,
+and a ranked top 5.
