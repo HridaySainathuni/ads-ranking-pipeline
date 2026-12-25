@@ -51,3 +51,7 @@ jobs:
         run: |
           python bench/onnx_quantization.py
           cat reports/onnx_quantization.json
+      - name: Two-tower retrieval recall and retrieve-then-rank
+        run: |
+          python bench/retrieval.py
+          cat reports/retrieval.json

@@ -1,0 +1,68 @@
+{
+  "note": "simulated marketplace, exact brute-force search labelled exact, 2,000-ad inventory so no approximate index is needed or claimed",
+  "seed": 7,
+  "n_users": 20000,
+  "n_ads": 2000,
+  "training": {
+    "positive_clicked_pairs_days_7_11": 6789,
+    "epochs": 30,
+    "loss_first_epoch": 6.663362242831221,
+    "loss_last_epoch": 5.736601656366241,
+    "train_seconds": 4.518400348,
+    "negatives": "in-batch, logQ correction from training-period exposure share"
+  },
+  "search": {
+    "kind": "exact brute force inner product, not approximate",
+    "index_build_seconds": 0.0010232660000042415,
+    "index_size_bytes": 512000,
+    "query_latency_ms_k100": {
+      "p50": 0.07809199999542216,
+      "p99": 0.11631475000058342
+    }
+  },
+  "recall_vs_true_ctr_oracle": {
+    "sample_users": 2000,
+    "oracle": "top-K by true CTR at slot 0, hour 12",
+    "recall_at_10": 0.023649999999999997,
+    "recall_at_50": 0.16045,
+    "recall_at_100": 0.254525,
+    "oracle_top10_captured_in_retrieved_100": 0.2904999999999999,
+    "random_baseline_recall_at_100": 0.05
+  },
+  "gbdt_reranker": {
+    "day13_auc": 0.8067011599966207,
+    "train_rows_days_7_11": 210000
+  },
+  "end_to_end_day14_simulation": {
+    "requests": 10000,
+    "arms": {
+      "random_20": {
+        "candidates_per_request": 20,
+        "ctr": 0.0876,
+        "expected_ctr_true_model": 0.08702757033142904,
+        "clicks_per_1000_requests": 262.79999999999995,
+        "revenue_per_1000_requests": 229.19831202295518,
+        "clicks_delta_vs_random_20_pct": 0.0,
+        "revenue_delta_vs_random_20_pct": 0.0
+      },
+      "retrieved_20": {
+        "candidates_per_request": 20,
+        "ctr": 0.1556,
+        "expected_ctr_true_model": 0.15530164522721127,
+        "clicks_per_1000_requests": 466.8,
+        "revenue_per_1000_requests": 1135.3178589578868,
+        "clicks_delta_vs_random_20_pct": 77.62557077625574,
+        "revenue_delta_vs_random_20_pct": 395.3430280255205
+      },
+      "retrieved_100": {
+        "candidates_per_request": 100,
+        "ctr": 0.1726,
+        "expected_ctr_true_model": 0.17336491817530575,
+        "clicks_per_1000_requests": 517.8000000000001,
+        "revenue_per_1000_requests": 1256.5576888824814,
+        "clicks_delta_vs_random_20_pct": 97.03196347031971,
+        "revenue_delta_vs_random_20_pct": 448.2403765506929
+      }
+    }
+  }
+}

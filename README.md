@@ -133,6 +133,31 @@ What int8 can mean here is an int8 grid over those attributes: branch thresholds
 - The free win is dropping `nodes_hitrates`, which the export carries but scoring does not use. Removing it changes no prediction, exactly 0 diff, and cuts 13% of both files. It stays in the shipped export for now because the parity check, not this bench, should gate a serving change.
 - Conclusion: do not quantize these tree models. Int8 dynamic quantization is for the deep ranker's MatMul layers if that model is ever served. For the trees, gzip for transfer and dropping hitrates are the honest size levers.
 
+### Two-tower retrieval: candidate generation before ranking
+
+Ranking used to score 20 random ads per request. `adrank/retrieval.py` adds the missing first stage: a user tower over the 16-category content-view share vector plus user aggregates, an ad tower over category, a learned advertiser embedding, log bid, and ad aggregates, both ending in 32-dim L2-normalized embeddings. Training uses 6,789 clicked pairs from days 7-11 with in-batch negatives and a logQ correction from training-period exposure share, so frequently shown ads are not rewarded for being shown. Search is exact brute force over all 2,000 ad embeddings, labelled exact, not approximate: at this inventory size exact search takes 0.08 ms p50 per query, so an ANN index would only add recall loss. Exact search is the reference a future IVF or HNSW index must be graded against. `python bench/retrieval.py` measures recall against the true click model oracle and retrieve-then-rank end to end ([reports/retrieval.json](reports/retrieval.json)):
+
+| Metric, 2,000 sampled users | Result |
+| --- | --- |
+| Recall@10 vs true-CTR oracle top 10 | 0.024 |
+| Recall@50 vs true-CTR oracle top 50 | 0.160 |
+| Recall@100 vs true-CTR oracle top 100 | **0.255** (random: 0.050) |
+| Oracle top 10 captured inside retrieved 100 | 0.290 |
+| Exact search latency, k=100, p50 / p99 | 0.078 ms / 0.116 ms |
+| Index size, 2,000 x 32 float64 | 512 KB |
+
+End to end on 10,000 simulated day-14 requests, same requests in every arm, candidates reranked by the calibrated GBDT (day-13 AUC 0.807) and priced by the GSP auction:
+
+| Candidates | CTR | Clicks / 1,000 req | Revenue / 1,000 req |
+| --- | --- | --- | --- |
+| Random 20 (previous system) | 8.76% | 263 | $229 |
+| Retrieved top 20 | 15.56% | 467 (+78%) | $1,135 (+395%) |
+| Retrieved top 100 | 17.26% | 518 (+97%) | $1,257 (+448%) |
+
+- Recall is graded against the oracle, not against search. The oracle top 10 is dominated by hidden ad quality the towers can only estimate from noisy ad CTR aggregates, which is why recall@10 is low while recall@100 is 5x random. Retrieval does not need the exact top 10, it needs a candidate set the GBDT can rerank, and the end-to-end table is that test.
+- The revenue delta is large because the baseline is weak and the marketplace is simulated: random candidates rarely contain a high-bid, high-affinity ad, while retrieval concentrates exactly those, and GSP second prices rise with candidate quality. A real system retrieving against an already-personalized baseline would see a far smaller delta. Do not read +448% as a production expectation.
+- Limits: 2,000-ad simulated inventory, exact search only, retrieval not yet wired into `/rank`, tower inputs refreshed at day 14 from a model trained on the day-7 snapshot, and the logQ correction approximates exposure share rather than the true per-request logging propensity.
+
 ### Serving load test
 
 Concurrent clients against `/rank`, 20 candidates per request, 200 requests
@@ -213,6 +238,7 @@ adrank/
   drift.py          # feature drift (PSI, KS) and calibration drift by day and segment
   streaming.py      # incremental decayed feature updates, batch parity, staleness
   quantization.py   # int8 grid over tree thresholds and leaf weights, dynamic quantization check
+  retrieval.py      # two-tower candidate generation, exact search, logQ-corrected training
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
   train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
@@ -369,6 +395,7 @@ Each user is assigned to an experiment arm by hashing their id. Unknown users an
    python bench/drift_monitoring.py
    python bench/streaming_features.py
    python bench/onnx_quantization.py
+   python bench/retrieval.py
    ```
 
 ## Tests and CI
@@ -379,7 +406,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, two-tower embedding normalization, exact-search top-K against brute force, cold-entity priors, and category-match learning, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
@@ -394,7 +421,7 @@ The tests cover point-in-time correctness with exact values, auction pricing, as
 
 ## Next steps
 
-- Add a two-tower retrieval stage so ranking scores a few hundred candidates out of the full ad inventory.
+- Wire retrieval into `/rank` and add an ANN index graded against exact search once inventory size makes exact search bind.
 - Add budget pacing so advertisers spend evenly through the day.
 - Train with an exploration policy and inverse propensity weighting to correct for the logging policy's bias.
 
