@@ -52,7 +52,7 @@ to the ranker rather than retrieved: 20 random ads per request in
 | --- | --- | --- | --- |
 | Two-tower retrieval with ANN index | Recommendation / ranking | Done with exact search, ANN deferred | P0 |
 | Exploration logging with IPW | Ads ML | Not started | P0 |
-| Budget pacing | Ads ML | Not started | P0 |
+| Budget pacing | Ads ML | Done, simulated day replay, not wired into serving | P0 |
 | Multi-objective ranking and diversity re-ranking | Recommendation / ranking | Not started | P0 |
 | Model registry, shadow and canary deployment | ML platform / serving | Not started | P0 |
 | Heterogeneous treatment effects | Experimentation | Not started | P1 |
@@ -132,7 +132,7 @@ pacing, and deployment are whole stages with nothing in them yet.
 
 ### Budget pacing
 
-- **Status:** Not started. P0, effort M. Issue #9.
+- **Status:** Done Dec 26, 2026 in `adrank/pacing.py` with `bench/budget_pacing.py` and `reports/budget_pacing.json`: multiplicative bid shading in [0.02, 1.0] against a traffic-weighted target curve, hard stop at budget, gain 2 and gain 6 measured against unpaced. Not wired into `/rank`. Issue #9.
 - **What it proves:** Advertiser-side mechanics: daily budgets, spend
   smoothing over the day, and the interaction between pacing multipliers and
   second-price auction pricing. Distinctly ads, not generic ranking.

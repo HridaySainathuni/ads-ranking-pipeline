@@ -55,3 +55,7 @@ jobs:
         run: |
           python bench/retrieval.py
           cat reports/retrieval.json
+      - name: Budget pacing simulated day replay
+        run: |
+          python bench/budget_pacing.py
+          cat reports/budget_pacing.json
