@@ -10,8 +10,10 @@ Two sources feed the features:
 """
 from __future__ import annotations
 
-from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql import functions as F
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pyspark.sql import DataFrame, SparkSession
 
 WINDOW_DAYS = 7
 PRIOR_IMPS = 50.0  # strength of the smoothing prior, in impressions
@@ -35,6 +37,8 @@ FEATURE_COLUMNS = (
 
 
 def spark_session(app: str = "adrank") -> SparkSession:
+    from pyspark.sql import SparkSession
+
     return (
         SparkSession.builder.appName(app)
         .master("local[*]")
@@ -47,6 +51,8 @@ def spark_session(app: str = "adrank") -> SparkSession:
 
 def _windowed(daily: DataFrame, keys: list[str], targets: DataFrame) -> DataFrame:
     """For each (keys, day) in targets, sum daily imps and clicks over the previous WINDOW_DAYS days."""
+    from pyspark.sql import functions as F
+
     t = targets.alias("t")
     d = daily.alias("d")
     cond = [F.col(f"t.{k}") == F.col(f"d.{k}") for k in keys] + [
@@ -66,6 +72,8 @@ def view_share(cat_views, user_views):
 
 
 def _view_features(impressions: DataFrame, views: DataFrame) -> DataFrame:
+    from pyspark.sql import functions as F
+
     daily_uc = views.groupBy("user_id", "category", "day").agg(F.count("*").alias("imps"), F.lit(0).alias("clicks"))
     daily_u = views.groupBy("user_id", "day").agg(F.count("*").alias("imps"), F.lit(0).alias("clicks"))
     uc = _windowed(daily_uc, ["user_id", "category"], impressions.select("user_id", "category", "day").distinct())
@@ -83,6 +91,8 @@ def _view_features(impressions: DataFrame, views: DataFrame) -> DataFrame:
 
 
 def build_features(impressions: DataFrame, views: DataFrame) -> DataFrame:
+    from pyspark.sql import functions as F
+
     global_ctr = impressions.agg(F.avg("click")).first()[0]
     out = impressions
     for prefix, keys in AGGREGATES:
@@ -108,6 +118,8 @@ def build_features(impressions: DataFrame, views: DataFrame) -> DataFrame:
 
 def latest_feature_store(impressions: DataFrame, views: DataFrame, as_of_day: int) -> dict[str, DataFrame]:
     """Feature tables as the serving layer would see them on as_of_day (uses days before it)."""
+    from pyspark.sql import functions as F
+
     global_ctr = impressions.agg(F.avg("click")).first()[0]
     window = impressions.where((F.col("day") >= as_of_day - WINDOW_DAYS) & (F.col("day") <= as_of_day - 1))
     tables = {}

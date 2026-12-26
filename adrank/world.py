@@ -77,12 +77,17 @@ def true_ctr(w: World, users: np.ndarray, ads: np.ndarray, hour: np.ndarray, slo
     return 1.0 / (1.0 + np.exp(-logit))
 
 
-def log_impressions(w: World, n_days: int = 14, requests_per_day: int = 14_000, seed: int = 11):
+def log_impressions(
+    w: World, n_days: int = 14, requests_per_day: int = 14_000, seed: int = 11, *, epsilon: float | None = None
+):
     """Impression logs from a simple production policy: rank candidates by bid with noise.
 
     Each request draws 20 candidate ads and fills N_SLOTS slots. Returns a dict of numpy
-    columns, one row per impression.
+    columns, one row per impression. With epsilon set, use exact-propensity
+    exploration instead, leaving the legacy policy unchanged by default.
     """
+    if epsilon is not None:
+        return log_exploration(w, n_days, requests_per_day, seed, epsilon=epsilon).impressions
     rng = np.random.default_rng(seed)
     n = n_days * requests_per_day
     day = np.repeat(np.arange(n_days), requests_per_day)
@@ -130,3 +135,78 @@ def log_content_views(w: World, n_days: int = 14, seed: int = 13):
     u = rng.random(len(user))
     category = np.minimum((u[:, None] > cum[user]).sum(axis=1), N_CATEGORIES - 1)
     return {"day": day.astype(np.int32), "user_id": user.astype(np.int32), "category": category.astype(np.int32)}
+
+
+@dataclass
+class ExplorationLog:
+    """Logged impressions plus candidate context for counterfactual evaluation."""
+
+    impressions: dict[str, np.ndarray]
+    candidates: np.ndarray
+    selected: np.ndarray
+    propensities: np.ndarray  # request x slot x candidate
+
+
+def slate_propensities(scores: np.ndarray, epsilon: float, n_slots: int = N_SLOTS) -> np.ndarray:
+    """Marginal P(candidate at slot | context) for a mixture of whole slates.
+
+    With probability 1-epsilon use the stable descending score order; otherwise
+    take the first n_slots of a uniform random permutation. These are marginal,
+    not conditional-on-previous-slot probabilities or joint slate likelihoods.
+    """
+    scores = np.asarray(scores)
+    if scores.ndim != 2 or not 1 <= n_slots <= scores.shape[1]:
+        raise ValueError("scores must be request x candidate with enough candidates")
+    if not 0 <= epsilon <= 1 or not np.isfinite(scores).all():
+        raise ValueError("epsilon must be in [0, 1] and scores finite")
+    n, k = scores.shape
+    probs = np.full((n, n_slots, k), epsilon / k, dtype=float)
+    greedy = np.argsort(-scores, axis=1, kind="stable")[:, :n_slots]
+    probs[np.arange(n)[:, None], np.arange(n_slots), greedy] += 1 - epsilon
+    return probs
+
+
+def log_exploration(
+    w: World, n_days: int = 14, requests_per_day: int = 14_000, seed: int = 11, *, epsilon: float = 0.2
+) -> ExplorationLog:
+    """Epsilon-greedy bid ordering with exact marginal ad/slot propensities.
+
+    Sample unique candidates so each action is an ad, not a duplicate draw.
+    Candidate context is retained separately; the impression table contains
+    the selected action's marginal probability and the original slot.
+    """
+    if w.n_ads < N_SLOTS or n_days < 1 or requests_per_day < 1:
+        raise ValueError("need at least one request and enough distinct ads")
+    if not 0 <= epsilon <= 1:
+        raise ValueError("epsilon must be in [0, 1]")
+    rng = np.random.default_rng(seed)
+    n = n_days * requests_per_day
+    k = min(20, w.n_ads)
+    user = rng.integers(0, w.n_users, size=n)
+    hour = rng.integers(0, 24, size=n)
+    candidates = np.stack([rng.choice(w.n_ads, k, replace=False) for _ in range(n)])
+    score = w.ad_bid[candidates]
+    probs = slate_propensities(score, epsilon)
+    greedy = np.argsort(-score, axis=1, kind="stable")[:, :N_SLOTS]
+    random_order = rng.permuted(np.broadcast_to(np.arange(k), score.shape), axis=1)[:, :N_SLOTS]
+    selected = np.where((rng.random(n) < epsilon)[:, None], random_order, greedy)
+    ads = np.take_along_axis(candidates, selected, axis=1).reshape(-1)
+    rows_user = np.repeat(user, N_SLOTS)
+    rows_slot = np.tile(np.arange(N_SLOTS), n)
+    rows_hour = np.repeat(hour, N_SLOTS)
+    p = true_ctr(w, rows_user, ads, rows_hour, rows_slot)
+    impressions = {
+        "request_id": np.repeat(np.arange(n), N_SLOTS),
+        "day": np.repeat(np.arange(n_days), requests_per_day * N_SLOTS).astype(np.int32),
+        "hour": rows_hour.astype(np.int32),
+        "user_id": rows_user.astype(np.int32),
+        "ad_id": ads.astype(np.int32),
+        "advertiser_id": w.ad_advertiser[ads].astype(np.int32),
+        "category": w.ad_category[ads].astype(np.int32),
+        "device": DEVICES[w.user_device[rows_user]],
+        "slot": rows_slot.astype(np.int32),
+        "bid": w.ad_bid[ads],
+        "click": (rng.random(p.size) < p).astype(np.int8),
+        "propensity": probs[np.arange(n)[:, None], np.arange(N_SLOTS), selected].reshape(-1),
+    }
+    return ExplorationLog(impressions, candidates, selected, probs)

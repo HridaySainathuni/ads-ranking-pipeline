@@ -189,6 +189,60 @@ Data-parallel throughput on a 2-core machine, from `python scripts/train_ddp.py 
 
 Throughput varies by about 20% between runs on a shared machine. The default model is too small for data parallelism to pay off. Each step does little compute, so the gradient all-reduce dominates and a second process slows training down. The large model does enough work per step to hide the communication and scales well. In both cases, 1 and 2 processes produce the same test AUC to four decimals, because the global batch is held fixed and DDP averages gradients exactly.
 
+### Exploration logging and off-policy evaluation
+
+`python bench/exploration_ipw.py` compares five estimators over eight simulated
+worlds (seeds 7–14, 1,500 requests per day, three slots). The logging policy
+mixes bid ordering with a uniform random slate 25% of the time, recording the
+exact marginal probability of each ad in its slot. The target orders candidates
+by bid times a smoothed historical content-interest score. Ground truth is the
+expected reward of that policy on the same day-13 requests, from `true_ctr`.
+
+The table shows mean signed error (estimate minus truth), sample variance of
+that error across seeds, and mean effective sample size (ESS) out of 4,500
+logged impressions per seed. CTR bias is in absolute probability units;
+revenue is dollars per impression.
+
+| Estimator | CTR bias | CTR error variance | Revenue bias | Revenue error variance | Mean ESS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| naive | -0.04964 | 0.000028 | -0.05100 | 0.000067 | 4500.0 |
+| ips | +0.01977 | 0.002274 | +0.03331 | 0.004925 | 68.3 |
+| clipped_ips | -0.05995 | 0.000060 | -0.07095 | 0.000090 | 223.5 |
+| snips | +0.01634 | 0.002398 | +0.02868 | 0.005129 | 68.3 |
+| dr | +0.01471 | 0.002346 | +0.02427 | 0.004676 | 68.3 |
+
+The low ESS for IPS, SNIPS and DR explains their noisy estimates; clipping at
+10 raises ESS but biases the estimate downward. This small experiment does not
+establish that one estimator always wins. DR uses a GBDT fit and calibrated
+before the evaluation day, with no access to true click probabilities.
+
+The same GBDT architecture (60 trees here) is evaluated on independent uniform
+exploration traffic on day 13 after training on days 7–11 and calibration on
+day 12. Both use the same strictly past seven-day features; IPW weights both
+training and calibration towards a uniform candidate policy.
+
+| Model | AUC | Calibration ratio | Normalized entropy |
+| --- | ---: | ---: | ---: |
+| Unweighted | 0.7640 | 1.0368 | 0.9349 |
+| IPW | 0.7189 | 1.0852 | 1.0043 |
+
+IPW changes AUC by -0.0452 and calibration
+ratio by +0.0484;
+weighting does not improve either metric in these small runs. Exploration
+changes expected CTR from 3.325% to
+3.333% and expected revenue from
+$0.07488 to
+$0.06434 per impression
+(14.1% revenue cost).
+
+Revenue here is a **fixed-CPC simulation (click times bid)**, not the
+generalized second-price auction elsewhere in the pipeline. Marginal
+ad/slot propensities identify additive slot rewards, not arbitrary
+slate-dependent rewards. ESS is a weight diagnostic, not an independent
+sample count (slots in a request are dependent). All results are simulated;
+see the [raw report](reports/exploration_ipw.json).
+
+
 ## Architecture
 
 ```mermaid
@@ -423,7 +477,7 @@ The tests cover point-in-time correctness with exact values, auction pricing, as
 
 - Wire retrieval into `/rank` and add an ANN index graded against exact search once inventory size makes exact search bind.
 - Add budget pacing so advertisers spend evenly through the day.
-- Train with an exploration policy and inverse propensity weighting to correct for the logging policy's bias.
+- Evaluate exploration and inverse propensity weighting at larger sample sizes before adopting them in the main pipeline.
 
 [docs/ROADMAP.md](docs/ROADMAP.md) plans these and the rest of the advanced
 features by job family, with implementation sketches, tests, bench scripts,
