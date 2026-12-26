@@ -133,3 +133,35 @@ Why: dynamic quantization needs MatMul or Gemm weights and a TreeEnsemble node h
 Choice: two-tower retrieval in `adrank/retrieval.py` serves exact brute-force inner-product search over all ad embeddings, labelled exact. User tower inputs are content-view category shares plus user aggregates; ad tower inputs are category, a learned advertiser embedding, log bid, and ad aggregates. Training uses clicked pairs from days 7-11, in-batch negatives, and a logQ correction from training-period exposure share.
 Alternative: an IVF or HNSW approximate index, as the roadmap sketch allowed.
 Why: the simulated inventory is 2,000 ads and exact search measures 0.078 ms p50 per query in `reports/retrieval.json`, so approximation buys nothing and costs recall. The honest claim at this size is exact search as the reference an ANN index must later be graded against, not an ANN tradeoff that does not bind. Recall is therefore measured against the true click model oracle (recall@100 0.255 against 0.050 random), and the stage is judged end to end: retrieved top 100 reranked by the GBDT roughly doubles clicks over random 20 candidates in simulation, with the weak-baseline and simulated-marketplace caveats stated in the README. The logQ correction uses exposure share, an approximation to the true per-request logging propensity, which the exploration logging work (issue #8) would replace with recorded propensities.
+
+
+## Epsilon-greedy slate exploration and marginal off-policy evaluation
+
+Choice: preserve the original noisy-bid logger by default; opt into exploration
+with a mixture of stable bid order (probability 1-epsilon) and a uniform
+permutation of distinct candidates (probability epsilon). For a candidate in
+a specific slot its marginal propensity is epsilon/K + (1-epsilon) times
+the indicator that it occupies that greedy slot. Position is retained in the
+log and in the reward model because click probability depends on the slot.
+The candidate sets and full marginal distributions are retained for support
+checks and evaluation; positive epsilon gives every candidate support.
+
+Alternative: sequential softmax over remaining ads, or multiplying conditional
+propensities into a joint slate likelihood. Why: the mixture has a simple
+closed-form marginal distribution; the simulator has additive slot rewards
+and no cross-ad click interactions, so marginal weights avoid unnecessary
+joint-slate variance. Fixed CPC equal to bid keeps the revenue reward additive;
+counterfactual generalized second-price revenue requires separate treatment of
+slate-dependent prices and is not claimed here.
+
+Use epsilon=0.25 and clip OPE weights at 10 as an illustrative bias/variance
+tradeoff (unclipped target-action weights can reach 80 with 20 candidates).
+Report IPS, clipped IPS, SNIPS and DR with ESS, without claiming clipping
+is unbiased. GBDT training/calibration uses uniform-target weights
+(1/K)/propensity; these are bounded by 1/epsilon. The independent uniform
+test day measures performance on that distribution. The benchmark uses
+point-in-time FeatureStore snapshots and the existing sklearn GBDT; Spark
+imports are kept local to Spark-only functions to permit this CPU benchmark.
+Eight seeds expose the small effective sample size and the measured training
+and exploration tradeoffs; see reports/exploration_ipw.json. These are
+simulation results, not counterfactual claims about real traffic.
