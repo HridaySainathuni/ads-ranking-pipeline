@@ -172,6 +172,19 @@ Advertisers now have daily budgets in the simulated marketplace. `adrank/pacing.
 - Pacing is not free for the platform. Shading lowers GSP prices, so advertisers get 24% more clicks per dollar spent at gain 6 (1.510 to 1.878) and 22% more clicks overall, while platform revenue falls 1.7% ($3,349.06 to $3,290.61) because some budget goes unspent by midnight. Gain 2 trades more revenue for more clicks than gain 6. Which gain is right depends on whether the platform prices for revenue today or advertiser return, and the bench reports both sides instead of picking.
 - Limits: simulated marketplace, simulated budgets calibrated so they bind, one replayed day, candidates are random ads ranked by true CTR (pacing mechanics, not pCTR model quality), and pacing is not yet wired into `/rank`. The first hour still overshoots the target share because the multiplier starts at 1.0 and the controller only reacts after spend lands.
 
+### Shadow scoring and canary rollout
+
+A candidate model now has two stages before it serves everyone, in `adrank/deployment.py`. Shadow: the candidate scores the same requests as the champion, but its scores never reach the auction, so placements are the champion's unchanged while disagreement is recorded. Canary: a stated share of users routes to the candidate by a hash of the user id salted with the candidate version, independent of the A/B experiment salt, so membership is stable per user, ramping the share only adds users, and a new candidate version reshuffles who goes first. Rollback is a switch on the controller, flipped by hand or automatically when canary calibration alerts under the `adrank/drift.py` bands; it routes everyone back to the champion and stops shadow scoring until an operator explicitly restarts.
+
+`python bench/shadow_canary.py` runs simulated requests (2,000 requests x 20 candidates, logistic champion and a perturbed-weight candidate, so disagreement size is an assumption, not a measurement of a real model) and writes [reports/shadow_canary.json](reports/shadow_canary.json):
+
+- Shadow placements were identical to champion-only placements on all 2,000 requests. Mean absolute pCTR difference was 0.0244 (per-request max difference averaged 0.130), placement overlap averaged 0.858 of 3 slots, and the top slot agreed on 81.9% of requests. The candidate also predicted systematically higher, mean signed difference +0.0155, which shadow surfaces before any user sees it.
+- Canary routing over 20,000 user ids routed 202 users at a 1% target share, 1,003 at 5%, and 2,007 at 10% (1.01%, 5.02%, 10.04% realized). Tests pin these exact counts, so a salt or hash change that reshuffles a live canary fails loudly.
+- Shadow is not free. Per-request p50 latency went from 0.036 ms champion-only to 0.148 ms with shadow scoring and disagreement metrics, added p50 0.113 ms and added p99 0.185 ms in-process with trivial scorers. At this scale the disagreement computation costs more than the second scoring pass; with the real ONNX model the split would differ, and the bench states that limit instead of extrapolating.
+- Rollback detection: a deliberately miscalibrated candidate predicting 0.06 against a 0.03 true click rate rolled back at the first health check allowed to act, 2,000 impressions (the minimum-sample guard), at calibration ratio 1.64 and ECE 0.0235. A healthy candidate predicting 0.03 ran 20,000 impressions without rolling back. Warn-band calibration and sub-minimum samples do not roll back, so the canary does not flap on noise.
+
+Limits: simulated requests and models, the controller is in-process state with no persistence or model registry yet, and shadow/canary are not wired into `/rank`. Issue #11 tracks the registry and serving wiring.
+
 ### Serving load test
 
 Concurrent clients against `/rank`, 20 candidates per request, 200 requests
@@ -253,6 +266,8 @@ adrank/
   streaming.py      # incremental decayed feature updates, batch parity, staleness
   quantization.py   # int8 grid over tree thresholds and leaf weights, dynamic quantization check
   retrieval.py      # two-tower candidate generation, exact search, logQ-corrected training
+  pacing.py         # advertiser budget pacing by multiplicative bid shading
+  deployment.py     # shadow scoring, canary routing, disagreement metrics, rollback
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
   train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
@@ -420,7 +435,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, two-tower embedding normalization, exact-search top-K against brute force, cold-entity priors, and category-match learning, budget pacing (budget never exceeded, multiplier direction, exhausted advertiser wins nothing, unpaced auction unchanged, paced spend smoother on a fixture), parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, two-tower embedding normalization, exact-search top-K against brute force, cold-entity priors, and category-match learning, budget pacing (budget never exceeded, multiplier direction, exhausted advertiser wins nothing, unpaced auction unchanged, paced spend smoother on a fixture), shadow and canary deployment (exact canary routing counts, shadow placements identical to champion-only, rollback switch and calibration-alert rollback, warn and small samples hold), parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
