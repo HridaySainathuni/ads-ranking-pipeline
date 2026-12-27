@@ -11,21 +11,25 @@ Two models are trained on the same Spark features:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
-from pyspark.ml import Pipeline, PipelineModel
-from pyspark.ml.classification import LogisticRegression
-from pyspark.ml.feature import StandardScaler, VectorAssembler
-from pyspark.ml.functions import vector_to_array
-from pyspark.sql import DataFrame
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.isotonic import IsotonicRegression
 
 from adrank.features import FEATURE_COLUMNS
 
+if TYPE_CHECKING:
+    from pyspark.ml import PipelineModel
+    from pyspark.sql import DataFrame
+
 
 def train_spark_lr(train: DataFrame) -> PipelineModel:
+    from pyspark.ml import Pipeline
+    from pyspark.ml.classification import LogisticRegression
+    from pyspark.ml.feature import StandardScaler, VectorAssembler
+
     pipeline = Pipeline(
         stages=[
             VectorAssembler(inputCols=FEATURE_COLUMNS, outputCol="raw_features"),
@@ -38,6 +42,8 @@ def train_spark_lr(train: DataFrame) -> PipelineModel:
 
 def predict_spark_lr(model: PipelineModel, df: DataFrame) -> tuple[np.ndarray, np.ndarray]:
     """Return (labels, predicted CTR) for df, collected together so rows stay aligned."""
+    from pyspark.ml.functions import vector_to_array
+
     out = model.transform(df).select("click", vector_to_array("probability")[1].alias("p")).toPandas()
     return out["click"].to_numpy(), out["p"].to_numpy()
 
@@ -70,7 +76,10 @@ def calibrate(raw: np.ndarray, calib_x: np.ndarray, calib_y: np.ndarray) -> np.n
     return np.interp(raw, calib_x, calib_y)
 
 
-def train_gbdt(train: pd.DataFrame, calib: pd.DataFrame, n_trees: int = 200, max_depth: int = 6, seed: int = 0) -> GBDTModel:
+def train_gbdt(
+    train: pd.DataFrame, calib: pd.DataFrame, n_trees: int = 200, max_depth: int = 6, seed: int = 0,
+    *, sample_weight: np.ndarray | None = None, calibration_weight: np.ndarray | None = None,
+) -> GBDTModel:
     gbdt = HistGradientBoostingClassifier(
         max_iter=n_trees,
         max_depth=max_depth,
@@ -80,7 +89,7 @@ def train_gbdt(train: pd.DataFrame, calib: pd.DataFrame, n_trees: int = 200, max
         early_stopping=False,
         random_state=seed,
     )
-    gbdt.fit(as_float32(train), train["click"])
+    gbdt.fit(as_float32(train), train["click"], sample_weight=sample_weight)
     iso = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0)
-    iso.fit(gbdt.predict_proba(as_float32(calib))[:, 1], calib["click"])
+    iso.fit(gbdt.predict_proba(as_float32(calib))[:, 1], calib["click"], sample_weight=calibration_weight)
     return GBDTModel(gbdt, iso.X_thresholds_, iso.y_thresholds_)

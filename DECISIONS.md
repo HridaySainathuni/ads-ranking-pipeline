@@ -151,3 +151,34 @@ Why: shadow answers "how different are its placements" with zero user exposure, 
 Choice: `adrank/rerank.py` ranks by `pCTR * (bid + conversion_weight * pCVR * conversion_value)` and fills the 3 slots greedily, multiplying a candidate's score by `(1 - penalty)` per repeat advertiser and per repeat category already in the slate, with optional hard caps per advertiser/category that relax only to fill the slate. The conversion model is ground truth in `adrank/world.py` (`true_cvr`: affinity, ad conversion quality, creative quality; value lognormal, $20 median), drawn from a separate RNG stream so click fields for a seed are bit-identical to before. Pricing in the bench stays on plain eCPM GSP along the rerank order.
 Alternative: constrained slate optimization (maximize total expected value subject to diversity constraints, solved exactly over 20 candidates choose 3), or pricing on the full expected-value score so revenue rises with the weight.
 Why: at 3 slots greedy MMR is one pass with a weight a human can reason about, penalty 0 and weight 0 collapse exactly to today's eCPM order (test-pinned), and the tradeoff curve is measured instead of asserted. Exact constrained optimization buys little at this slate size and hides the tradeoff inside a constraint set. Pricing on the inflated score was tried first and manufactured revenue: advertisers would pay for the platform's conversion bonus up to their bid clip, which is a pricing-rule artifact, not value created. Keeping eCPM pricing makes revenue the honest cost column. In `reports/multi_objective.json`, weight 0.05 with penalty 0.3 gains 8.7% expected conversions and 29% conversion value and lifts distinct categories per slate from 2.52 to 2.64, at 9.7% expected revenue; clicks rise 3.6% only because affinity drives both CTR and CVR in this simulated world while bids ignore conversion value, stated in the README rather than claimed as a general result. The weight can double count value a rational bid already reflects; that is why it is an explicit swept knob starting at 0, not a constant baked into the score.
+
+## Epsilon-greedy slate exploration and marginal off-policy evaluation
+
+Choice: preserve the original noisy-bid logger by default; opt into exploration
+with a mixture of stable bid order (probability 1-epsilon) and a uniform
+permutation of distinct candidates (probability epsilon). For a candidate in
+a specific slot its marginal propensity is epsilon/K + (1-epsilon) times
+the indicator that it occupies that greedy slot. Position is retained in the
+log and in the reward model because click probability depends on the slot.
+The candidate sets and full marginal distributions are retained for support
+checks and evaluation; positive epsilon gives every candidate support.
+
+Alternative: sequential softmax over remaining ads, or multiplying conditional
+propensities into a joint slate likelihood. Why: the mixture has a simple
+closed-form marginal distribution; the simulator has additive slot rewards
+and no cross-ad click interactions, so marginal weights avoid unnecessary
+joint-slate variance. Fixed CPC equal to bid keeps the revenue reward additive;
+counterfactual generalized second-price revenue requires separate treatment of
+slate-dependent prices and is not claimed here.
+
+Use epsilon=0.25 and clip OPE weights at 10 as an illustrative bias/variance
+tradeoff (unclipped target-action weights can reach 80 with 20 candidates).
+Report IPS, clipped IPS, SNIPS and DR with ESS, without claiming clipping
+is unbiased. GBDT training/calibration uses uniform-target weights
+(1/K)/propensity; these are bounded by 1/epsilon. The independent uniform
+test day measures performance on that distribution. The benchmark uses
+point-in-time FeatureStore snapshots and the existing sklearn GBDT; Spark
+imports are kept local to Spark-only functions to permit this CPU benchmark.
+Eight seeds expose the small effective sample size and the measured training
+and exploration tradeoffs; see reports/exploration_ipw.json. These are
+simulation results, not counterfactual claims about real traffic.
