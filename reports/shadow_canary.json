@@ -1,0 +1,91 @@
+{
+  "simulated": true,
+  "setup": {
+    "seed": 11,
+    "requests": 2000,
+    "candidates_per_request": 20,
+    "features_per_candidate": 32,
+    "slots": 3,
+    "candidate_version": "gbdt-v2",
+    "models": "logistic scorers over synthetic features; candidate weights are the champion weights plus N(0, 0.08) noise and a +0.15 intercept shift",
+    "latency": "in-process per-request wall time on the bench machine, trivial scorers; read the ratio, not the absolute microseconds"
+  },
+  "shadow": {
+    "placements_identical_to_champion_only": true,
+    "mean_abs_pctr_diff": {
+      "mean": 0.024431,
+      "p95": 0.039403,
+      "max": 0.061543
+    },
+    "max_abs_pctr_diff": {
+      "mean": 0.130449,
+      "p95": 0.231442,
+      "max": 0.355183
+    },
+    "mean_signed_pctr_diff": {
+      "mean": 0.015507,
+      "p95": 0.032926,
+      "max": 0.052855
+    },
+    "placement_overlap": {
+      "mean": 0.858167,
+      "p95": 1.0,
+      "max": 1.0
+    },
+    "top1_agree_share": 0.819
+  },
+  "canary_routing": {
+    "users": 20000,
+    "share_0.01": {
+      "target_share": 0.01,
+      "routed_users": 202,
+      "routed_share": 0.0101
+    },
+    "share_0.05": {
+      "target_share": 0.05,
+      "routed_users": 1003,
+      "routed_share": 0.05015
+    },
+    "share_0.1": {
+      "target_share": 0.1,
+      "routed_users": 2007,
+      "routed_share": 0.10035
+    }
+  },
+  "latency_ms": {
+    "champion_only": {
+      "n": 2000,
+      "mean_ms": 0.038442,
+      "p50_ms": 0.035794,
+      "p95_ms": 0.049239,
+      "p99_ms": 0.084317,
+      "max_ms": 0.301221
+    },
+    "shadow_both_models": {
+      "n": 2000,
+      "mean_ms": 0.162197,
+      "p50_ms": 0.148428,
+      "p95_ms": 0.184502,
+      "p99_ms": 0.269331,
+      "max_ms": 10.466704
+    },
+    "added_p50_ms": 0.112634,
+    "added_p99_ms": 0.185014,
+    "p50_ratio": 4.1467
+  },
+  "rollback": {
+    "miscalibrated_candidate_predicts_0.06_true_0.03": {
+      "rolled_back": true,
+      "impressions_to_detection": 2000,
+      "calibration_ratio_at_detection": 1.6438,
+      "ece_at_detection": 0.0235,
+      "mode_after": "rolled_back"
+    },
+    "healthy_candidate_predicts_0.03_true_0.03": {
+      "rolled_back": false,
+      "impressions_checked": 20000,
+      "mode_after": "canary"
+    },
+    "health_check": "calibration ratio/ECE alert bands from adrank/drift.py, checked every 500 impressions, minimum 2000 impressions before acting"
+  }
+}
