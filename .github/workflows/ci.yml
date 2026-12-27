@@ -63,3 +63,7 @@ jobs:
         run: |
           python bench/shadow_canary.py
           cat reports/shadow_canary.json
+      - name: Multi-objective ranking tradeoff simulation
+        run: |
+          python bench/multi_objective.py
+          cat reports/multi_objective.json

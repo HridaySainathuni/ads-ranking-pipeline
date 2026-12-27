@@ -185,6 +185,25 @@ A candidate model now has two stages before it serves everyone, in `adrank/deplo
 
 Limits: simulated requests and models, the controller is in-process state with no persistence or model registry yet, and shadow/canary are not wired into `/rank`. Issue #11 tracks the registry and serving wiring.
 
+### Multi-objective ranking and diversity re-ranking
+
+Ranking used to optimize one objective, eCPM = bid x pCTR. `adrank/rerank.py` adds a second objective and slate diversity: base score is expected value per impression, `pCTR * (bid + conversion_weight * pCVR * conversion_value)`, then slots fill greedily MMR-style with a multiplicative penalty per repeat advertiser and per repeat category, plus optional hard caps per advertiser or category (caps relax only when the slate cannot otherwise fill). Weight 0 and penalty 0 reproduce the eCPM order exactly, pinned in tests. The conversion side is a simulated ground-truth model in `adrank/world.py`: pCVR given a click from user-category affinity, an ad conversion-quality term, and creative quality, with conversion value lognormal at a $20 median. That model is an assumption with known truth for grading, not observed advertiser data, and its fields draw from a separate RNG stream so existing click results for a seed are unchanged.
+
+`python bench/multi_objective.py` replays the same 12,000 simulated requests (20 candidates each, oracle true pCTR/pCVR, so it grades mechanics and weights, not model quality) across conversion weights and diversity penalties, reporting expected clicks, conversions, and revenue per 1,000 requests plus distinct advertisers/categories per slate ([reports/multi_objective.json](reports/multi_objective.json)). Pricing stays on plain eCPM GSP along the rerank order, so the conversion weight reorders the slate without inflating what advertisers pay:
+
+| Arm (weight, penalty) | Clicks | Conversions | Conversion value | Revenue | Distinct categories |
+| --- | --- | --- | --- | --- | --- |
+| eCPM baseline (0, 0) | 304.8 | 110.6 | $2,845 | $239.26 | 2.52 |
+| Conversion only (0.05, 0) | 320.1 | 122.2 | $3,707 | $219.21 | 2.45 |
+| Operating point (0.05, 0.3) | 315.7 | 120.2 | $3,669 | $216.07 | 2.64 |
+| Max diversity (0.05, 1.0) | 295.5 | 110.9 | $3,440 | $186.87 | 3.00 |
+| Category cap 1 (0.05, 0.3) | 295.5 | 111.0 | $3,441 | $187.00 | 3.00 |
+
+- At the operating point (weight 0.05, penalty 0.3), expected conversions rise 8.7% and conversion value 29% against eCPM, distinct categories per slate rise from 2.52 to 2.64, and expected revenue falls 9.7%. Revenue is what pays for the other objectives, because pricing does not charge advertisers for the platform's conversion bonus.
+- Clicks also rise 3.6% at that point, and that is a property of this simulated world, not a free lunch: the same user-category affinity drives both CTR and CVR, and bids are drawn independent of conversion value, so pushing conversions also pushes affinity. A world where bids already price conversion value would show clicks and revenue both paying.
+- Diversity alone costs: penalty 0.3 at weight 0 drops clicks 1.8% and revenue 2.8% to lift distinct categories from 2.52 to 2.71. Max penalty or a category cap of 1 forces 3.00 distinct categories and gives back roughly all the conversion gain. A cap of 2 is nearly free (314.6 clicks, $214.35 revenue, 2.66 categories at the operating point).
+- Limits: simulated conversion model and values, oracle pCTR/pCVR, expected values rather than sampled outcomes, one replayed stream, and reranking is not wired into `/rank`. No learned slate ranking or real conversion attribution.
+
 ### Serving load test
 
 Concurrent clients against `/rank`, 20 candidates per request, 200 requests
@@ -435,7 +454,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, two-tower embedding normalization, exact-search top-K against brute force, cold-entity priors, and category-match learning, budget pacing (budget never exceeded, multiplier direction, exhausted advertiser wins nothing, unpaced auction unchanged, paced spend smoother on a fixture), shadow and canary deployment (exact canary routing counts, shadow placements identical to champion-only, rollback switch and calibration-alert rollback, warn and small samples hold), parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, two-tower embedding normalization, exact-search top-K against brute force, cold-entity priors, and category-match learning, budget pacing (budget never exceeded, multiplier direction, exhausted advertiser wins nothing, unpaced auction unchanged, paced spend smoother on a fixture), shadow and canary deployment (exact canary routing counts, shadow placements identical to champion-only, rollback switch and calibration-alert rollback, warn and small samples hold), multi-objective reranking (weight 0 is exactly eCPM, hand-computed combined scores, exact MMR penalty and category-cap fixtures, dominated duplicate never above its original, maximal penalty repeats no advertiser when alternatives exist), parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
