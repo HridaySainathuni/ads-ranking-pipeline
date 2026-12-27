@@ -158,6 +158,52 @@ End to end on 10,000 simulated day-14 requests, same requests in every arm, cand
 - The revenue delta is large because the baseline is weak and the marketplace is simulated: random candidates rarely contain a high-bid, high-affinity ad, while retrieval concentrates exactly those, and GSP second prices rise with candidate quality. A real system retrieving against an already-personalized baseline would see a far smaller delta. Do not read +448% as a production expectation.
 - Limits: 2,000-ad simulated inventory, exact search only, retrieval not yet wired into `/rank`, tower inputs refreshed at day 14 from a model trained on the day-7 snapshot, and the logQ correction approximates exposure share rather than the true per-request logging propensity.
 
+### Budget pacing: advertiser budgets spread across the day
+
+Advertisers now have daily budgets in the simulated marketplace. `adrank/pacing.py` shades each advertiser's bids by a multiplier in [0.02, 1.0] driven by spend so far versus a traffic-weighted target curve (evening peak, early-morning trough): ahead of target the multiplier falls, behind target it rises back toward 1.0. The multiplier never exceeds 1.0, so a shaded bid never exceeds the stated max CPC, and the GSP price is capped at the shaded bid. An exhausted advertiser is excluded from the auction, and charges are capped at the remaining budget, so spend never exceeds budget. `python bench/budget_pacing.py` replays one simulated day (24,000 requests, same request stream in every arm) with budgets set at 55% of a pilot unpaced day's spend per advertiser, floored at the 25th percentile, so budgets bind: total budget $3,369.46 across 200 advertisers, median $14.54 ([reports/budget_pacing.json](reports/budget_pacing.json)):
+
+| Arm | Spend | Clicks | Clicks / $ spent | Spend-curve variance vs target | Peak-hour (18-22) spend share | Advertisers exhausted | Median exhaustion hour |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Unpaced, hard stop only | $3,349.06 | 5,056 | 1.510 | 0.291 | 7.4% | 189 / 200 | 17.25 |
+| Paced, gain 2 | $3,261.10 | 6,416 | 1.967 | 0.074 | 27.7% | 69 / 200 | 23.12 |
+| Paced, gain 6 | $3,290.61 | 6,181 | 1.878 | 0.054 | 28.7% | 78 / 200 | 23.14 |
+
+- Unpaced, budgets burn early: 189 of 200 advertisers exhaust, median at hour 17.25 among those that do, and only 7.4% of spend lands in the 18:00-22:59 peak. At gain 6, spend-curve variance against the traffic-weighted target falls 82% (0.291 to 0.054), peak share rises to 28.7%, and 78 advertisers exhaust, median at hour 23.14.
+- Pacing is not free for the platform. Shading lowers GSP prices, so advertisers get 24% more clicks per dollar spent at gain 6 (1.510 to 1.878) and 22% more clicks overall, while platform revenue falls 1.7% ($3,349.06 to $3,290.61) because some budget goes unspent by midnight. Gain 2 trades more revenue for more clicks than gain 6. Which gain is right depends on whether the platform prices for revenue today or advertiser return, and the bench reports both sides instead of picking.
+- Limits: simulated marketplace, simulated budgets calibrated so they bind, one replayed day, candidates are random ads ranked by true CTR (pacing mechanics, not pCTR model quality), and pacing is not yet wired into `/rank`. The first hour still overshoots the target share because the multiplier starts at 1.0 and the controller only reacts after spend lands.
+
+### Shadow scoring and canary rollout
+
+A candidate model now has two stages before it serves everyone, in `adrank/deployment.py`. Shadow: the candidate scores the same requests as the champion, but its scores never reach the auction, so placements are the champion's unchanged while disagreement is recorded. Canary: a stated share of users routes to the candidate by a hash of the user id salted with the candidate version, independent of the A/B experiment salt, so membership is stable per user, ramping the share only adds users, and a new candidate version reshuffles who goes first. Rollback is a switch on the controller, flipped by hand or automatically when canary calibration alerts under the `adrank/drift.py` bands; it routes everyone back to the champion and stops shadow scoring until an operator explicitly restarts.
+
+`python bench/shadow_canary.py` runs simulated requests (2,000 requests x 20 candidates, logistic champion and a perturbed-weight candidate, so disagreement size is an assumption, not a measurement of a real model) and writes [reports/shadow_canary.json](reports/shadow_canary.json):
+
+- Shadow placements were identical to champion-only placements on all 2,000 requests. Mean absolute pCTR difference was 0.0244 (per-request max difference averaged 0.130), placement overlap averaged 0.858 of 3 slots, and the top slot agreed on 81.9% of requests. The candidate also predicted systematically higher, mean signed difference +0.0155, which shadow surfaces before any user sees it.
+- Canary routing over 20,000 user ids routed 202 users at a 1% target share, 1,003 at 5%, and 2,007 at 10% (1.01%, 5.02%, 10.04% realized). Tests pin these exact counts, so a salt or hash change that reshuffles a live canary fails loudly.
+- Shadow is not free. Per-request p50 latency went from 0.036 ms champion-only to 0.148 ms with shadow scoring and disagreement metrics, added p50 0.113 ms and added p99 0.185 ms in-process with trivial scorers. At this scale the disagreement computation costs more than the second scoring pass; with the real ONNX model the split would differ, and the bench states that limit instead of extrapolating.
+- Rollback detection: a deliberately miscalibrated candidate predicting 0.06 against a 0.03 true click rate rolled back at the first health check allowed to act, 2,000 impressions (the minimum-sample guard), at calibration ratio 1.64 and ECE 0.0235. A healthy candidate predicting 0.03 ran 20,000 impressions without rolling back. Warn-band calibration and sub-minimum samples do not roll back, so the canary does not flap on noise.
+
+Limits: simulated requests and models, the controller is in-process state with no persistence or model registry yet, and shadow/canary are not wired into `/rank`. Issue #11 tracks the registry and serving wiring.
+
+### Multi-objective ranking and diversity re-ranking
+
+Ranking used to optimize one objective, eCPM = bid x pCTR. `adrank/rerank.py` adds a second objective and slate diversity: base score is expected value per impression, `pCTR * (bid + conversion_weight * pCVR * conversion_value)`, then slots fill greedily MMR-style with a multiplicative penalty per repeat advertiser and per repeat category, plus optional hard caps per advertiser or category (caps relax only when the slate cannot otherwise fill). Weight 0 and penalty 0 reproduce the eCPM order exactly, pinned in tests. The conversion side is a simulated ground-truth model in `adrank/world.py`: pCVR given a click from user-category affinity, an ad conversion-quality term, and creative quality, with conversion value lognormal at a $20 median. That model is an assumption with known truth for grading, not observed advertiser data, and its fields draw from a separate RNG stream so existing click results for a seed are unchanged.
+
+`python bench/multi_objective.py` replays the same 12,000 simulated requests (20 candidates each, oracle true pCTR/pCVR, so it grades mechanics and weights, not model quality) across conversion weights and diversity penalties, reporting expected clicks, conversions, and revenue per 1,000 requests plus distinct advertisers/categories per slate ([reports/multi_objective.json](reports/multi_objective.json)). Pricing stays on plain eCPM GSP along the rerank order, so the conversion weight reorders the slate without inflating what advertisers pay:
+
+| Arm (weight, penalty) | Clicks | Conversions | Conversion value | Revenue | Distinct categories |
+| --- | --- | --- | --- | --- | --- |
+| eCPM baseline (0, 0) | 304.8 | 110.6 | $2,845 | $239.26 | 2.52 |
+| Conversion only (0.05, 0) | 320.1 | 122.2 | $3,707 | $219.21 | 2.45 |
+| Operating point (0.05, 0.3) | 315.7 | 120.2 | $3,669 | $216.07 | 2.64 |
+| Max diversity (0.05, 1.0) | 295.5 | 110.9 | $3,440 | $186.87 | 3.00 |
+| Category cap 1 (0.05, 0.3) | 295.5 | 111.0 | $3,441 | $187.00 | 3.00 |
+
+- At the operating point (weight 0.05, penalty 0.3), expected conversions rise 8.7% and conversion value 29% against eCPM, distinct categories per slate rise from 2.52 to 2.64, and expected revenue falls 9.7%. Revenue is what pays for the other objectives, because pricing does not charge advertisers for the platform's conversion bonus.
+- Clicks also rise 3.6% at that point, and that is a property of this simulated world, not a free lunch: the same user-category affinity drives both CTR and CVR, and bids are drawn independent of conversion value, so pushing conversions also pushes affinity. A world where bids already price conversion value would show clicks and revenue both paying.
+- Diversity alone costs: penalty 0.3 at weight 0 drops clicks 1.8% and revenue 2.8% to lift distinct categories from 2.52 to 2.71. Max penalty or a category cap of 1 forces 3.00 distinct categories and gives back roughly all the conversion gain. A cap of 2 is nearly free (314.6 clicks, $214.35 revenue, 2.66 categories at the operating point).
+- Limits: simulated conversion model and values, oracle pCTR/pCVR, expected values rather than sampled outcomes, one replayed stream, and reranking is not wired into `/rank`. No learned slate ranking or real conversion attribution.
+
 ### Serving load test
 
 Concurrent clients against `/rank`, 20 candidates per request, 200 requests
@@ -209,7 +255,7 @@ revenue is dollars per impression.
 | ips | +0.01977 | 0.002274 | +0.03331 | 0.004925 | 68.3 |
 | clipped_ips | -0.05995 | 0.000060 | -0.07095 | 0.000090 | 223.5 |
 | snips | +0.01634 | 0.002398 | +0.02868 | 0.005129 | 68.3 |
-| dr | +0.01471 | 0.002346 | +0.02427 | 0.004676 | 68.3 |
+| dr | +0.01188 | 0.002534 | +0.02232 | 0.005118 | 68.3 |
 
 The low ESS for IPS, SNIPS and DR explains their noisy estimates; clipping at
 10 raises ESS but biases the estimate downward. This small experiment does not
@@ -223,11 +269,11 @@ training and calibration towards a uniform candidate policy.
 
 | Model | AUC | Calibration ratio | Normalized entropy |
 | --- | ---: | ---: | ---: |
-| Unweighted | 0.7640 | 1.0368 | 0.9349 |
-| IPW | 0.7189 | 1.0852 | 1.0043 |
+| Unweighted | 0.7629 | 1.0406 | 0.9467 |
+| IPW | 0.7164 | 1.0763 | 0.9869 |
 
-IPW changes AUC by -0.0452 and calibration
-ratio by +0.0484;
+IPW changes AUC by -0.0465 and calibration
+ratio by +0.0357;
 weighting does not improve either metric in these small runs. Exploration
 changes expected CTR from 3.325% to
 3.333% and expected revenue from
@@ -241,7 +287,6 @@ ad/slot propensities identify additive slot rewards, not arbitrary
 slate-dependent rewards. ESS is a weight diagnostic, not an independent
 sample count (slots in a request are dependent). All results are simulated;
 see the [raw report](reports/exploration_ipw.json).
-
 
 ## Architecture
 
@@ -293,6 +338,8 @@ adrank/
   streaming.py      # incremental decayed feature updates, batch parity, staleness
   quantization.py   # int8 grid over tree thresholds and leaf weights, dynamic quantization check
   retrieval.py      # two-tower candidate generation, exact search, logQ-corrected training
+  pacing.py         # advertiser budget pacing by multiplicative bid shading
+  deployment.py     # shadow scoring, canary routing, disagreement metrics, rollback
 scripts/
   run_pipeline.py       # run every step and write reports/results.json
   train_ddp.py          # train the deep ranker with torchrun, or benchmark scaling
@@ -460,7 +507,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, two-tower embedding normalization, exact-search top-K against brute force, cold-entity priors, and category-match learning, parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
+The tests cover point-in-time correctness with exact values, auction pricing, assignment balance, the experiment statistics, always-valid sequential inference under simulated peeking, exact PSI, KS, and ECE values plus drift detection on a simulated drifted day, exact streaming decay math and parity against batch point-in-time recomputation, ONNX parity with scikit-learn, int8 grid AUC parity and the dynamic quantization failure on tree graphs, two-tower embedding normalization, exact-search top-K against brute force, cold-entity priors, and category-match learning, budget pacing (budget never exceeded, multiplier direction, exhausted advertiser wins nothing, unpaced auction unchanged, paced spend smoother on a fixture), shadow and canary deployment (exact canary routing counts, shadow placements identical to champion-only, rollback switch and calibration-alert rollback, warn and small samples hold), multi-objective reranking (weight 0 is exactly eCPM, hand-computed combined scores, exact MMR penalty and category-cap fixtures, dominated duplicate never above its original, maximal penalty repeats no advertiser when alternatives exist), exploration logging and off-policy evaluation (hand-computed marginal propensities, empirical exploration frequency, known-value IPS/SNIPS/DR estimators, clipping, zero-propensity exclusion, weighted calibration), parity between the batch and online feature paths, the API, data sharding, and DDP equivalence with single-process training. GitHub Actions runs lint, tests, a small pipeline run, and a 2-process DDP training run on every pull request and on pushes to main.
 
 ## Limitations
 
@@ -476,7 +523,7 @@ The tests cover point-in-time correctness with exact values, auction pricing, as
 ## Next steps
 
 - Wire retrieval into `/rank` and add an ANN index graded against exact search once inventory size makes exact search bind.
-- Add budget pacing so advertisers spend evenly through the day.
+- Wire budget pacing into `/rank` with per-advertiser budget state in serving.
 - Evaluate exploration and inverse propensity weighting at larger sample sizes before adopting them in the main pipeline.
 
 [docs/ROADMAP.md](docs/ROADMAP.md) plans these and the rest of the advanced

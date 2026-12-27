@@ -26,6 +26,10 @@ class World:
     ad_quality: np.ndarray         # (n_ads,) creative quality, unknown to the platform
     ad_advertiser: np.ndarray      # (n_ads,)
     ad_bid: np.ndarray             # (n_ads,) max cost per click, in dollars
+    # Post-click conversion model (issue #10). Optional so hand-built worlds
+    # in older tests keep working; make_world always fills both.
+    ad_conversion_quality: np.ndarray | None = None   # (n_ads,) landing-page quality, unknown to the platform
+    ad_conversion_value: np.ndarray | None = None     # (n_ads,) dollars of value per conversion
 
     @property
     def n_users(self) -> int:
@@ -47,7 +51,14 @@ def make_world(n_users: int = 20_000, n_ads: int = 2_000, n_advertisers: int = 2
     category = np.where(rng.random(n_ads) < 0.8, adv_cat[advertiser], rng.integers(0, N_CATEGORIES, size=n_ads))
     quality = rng.normal(0.0, 0.6, size=n_ads)
     bid = np.round(rng.lognormal(mean=-0.2, sigma=0.6, size=n_ads), 2).clip(0.05, 10.0)
-    return World(seed, interest, activity, device, category, quality, advertiser, bid)
+    # Conversion fields draw from a separate stream, after every click-model
+    # draw above, so adding them leaves every existing field bit-identical
+    # for a given seed. Click results measured before issue #10 stand.
+    conv_rng = np.random.default_rng(seed + 7919)
+    conversion_quality = conv_rng.normal(0.0, 0.7, size=n_ads)
+    conversion_value = np.round(conv_rng.lognormal(mean=np.log(20.0), sigma=0.8, size=n_ads), 2).clip(1.0, 200.0)
+    return World(seed, interest, activity, device, category, quality, advertiser, bid,
+                 conversion_quality, conversion_value)
 
 
 POSITION_BIAS = np.array([0.0, -0.45, -0.8])   # log-odds penalty for slots 2 and 3
@@ -73,6 +84,31 @@ def true_ctr(w: World, users: np.ndarray, ads: np.ndarray, hour: np.ndarray, slo
         + 0.15 * android
         + hour_effect(hour)
         + POSITION_BIAS[slot] * (1 + ANDROID_EXTRA_BIAS * android)
+    )
+    return 1.0 / (1.0 + np.exp(-logit))
+
+
+CONVERSION_BASE_LOGIT = -2.2
+
+
+def true_cvr(w: World, users: np.ndarray, ads: np.ndarray) -> np.ndarray:
+    """Ground-truth conversion probability given a click. Simulated assumption.
+
+    Depends on the same user-category affinity as clicks (a user who cares
+    about the category converts more), the ad's conversion quality (landing
+    page, independent of creative quality), and weakly on creative quality.
+    No position or hour effect: conversion happens after the click, off the
+    slate. The ranking code never sees this function; the bench grades
+    policies against it the way the A/B harness grades against true_ctr.
+    """
+    if w.ad_conversion_quality is None:
+        raise ValueError("world has no conversion model; build it with make_world")
+    affinity = w.user_interest[users, w.ad_category[ads]]
+    logit = (
+        CONVERSION_BASE_LOGIT
+        + 1.8 * np.tanh(5.0 * affinity)
+        + w.ad_conversion_quality[ads]
+        + 0.3 * w.ad_quality[ads]
     )
     return 1.0 / (1.0 + np.exp(-logit))
 
