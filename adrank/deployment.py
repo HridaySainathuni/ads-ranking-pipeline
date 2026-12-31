@@ -23,10 +23,11 @@ shadow scoring. The state stays rolled back until an operator explicitly
 starts a new shadow or canary; health checks never resurrect a candidate
 on their own.
 
-This module is the routing and measurement layer only. It does not load
-models, keep a registry of versions, or wire itself into /rank; scorers
-are callables the caller supplies. All bench numbers for it come from
-simulated requests, like the rest of this project.
+This module is the routing and measurement layer only; scorers are
+callables the caller supplies. adrank/registry.py keeps the versions and
+pointers, and adrank/serving.py wires this controller into /rank,
+restoring the persisted deployment state on startup. All bench numbers
+for it come from simulated requests, like the rest of this project.
 """
 from __future__ import annotations
 
@@ -142,9 +143,9 @@ class DeploymentController:
 
     State transitions are explicit method calls an operator (or the health
     check) makes: enable_shadow, start_canary / set_canary_share, rollback.
-    There is no background thread and no persistence; wiring this into a
-    serving process and surviving restarts is the caller's job, stated as a
-    limit rather than hidden.
+    There is no background thread. The controller itself holds no
+    persistence; adrank/serving.py persists its state to the registry on
+    every transition and restores it on startup.
     """
 
     candidate_version: str
@@ -196,6 +197,14 @@ class DeploymentController:
         """The rollback switch: everyone back to the champion, shadow off."""
         self.rolled_back = True
         self.rollback_reason = reason
+        self.canary_share = 0.0
+        self.shadow_enabled = False
+
+    def reset_to_champion_only(self) -> None:
+        """Back to plain champion serving, clearing any rollback. Distinct from
+        rollback: nothing went wrong, the candidate is simply not deployed."""
+        self.rolled_back = False
+        self.rollback_reason = None
         self.canary_share = 0.0
         self.shadow_enabled = False
 

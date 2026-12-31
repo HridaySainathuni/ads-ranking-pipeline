@@ -67,6 +67,10 @@ jobs:
         run: |
           python bench/multi_objective.py
           cat reports/multi_objective.json
+      - name: Model registry wiring simulation
+        run: |
+          python bench/model_registry.py
+          cat reports/model_registry.json
       - name: Exploration logging and off-policy evaluation
         run: |
           OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python bench/exploration_ipw.py
