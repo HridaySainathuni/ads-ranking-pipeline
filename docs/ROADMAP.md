@@ -54,7 +54,7 @@ to the ranker rather than retrieved: 20 random ads per request in
 | Exploration logging with IPW | Ads ML | Not started | P0 |
 | Budget pacing | Ads ML | Done, simulated day replay, not wired into serving | P0 |
 | Multi-objective ranking and diversity re-ranking | Recommendation / ranking | Not started | P0 |
-| Model registry, shadow and canary deployment | ML platform / serving | Not started | P0 |
+| Model registry, shadow and canary deployment | ML platform / serving | Done, local-filesystem registry wired into /rank | P0 |
 | Heterogeneous treatment effects | Experimentation | Not started | P1 |
 | Online feature store consistency checks | ML platform / serving | Partial: parity tests exist, no skew monitor | P1 |
 | Streaming feature updates | ML platform / serving | Done, not wired into serving | P1 to finish |
@@ -229,7 +229,15 @@ ranking is unchanged.
 
 ### Model registry, shadow and canary deployment
 
-- **Status:** Not started. P0, effort M. Issue #11.
+- **Status:** Done Dec 31, 2026. Shadow/canary controller in
+  `adrank/deployment.py` (PR #16), then the registry wiring: immutable
+  versioned artifacts with lineage and checksums in `adrank/registry.py`,
+  champion/candidate pointers with deployment state persisted, serving
+  loads the champion pointer and routes shadow/canary through `/rank`
+  (control arm never canaried), rollback persisted across restarts,
+  promotion on reload. Bench `bench/model_registry.py` writes
+  `reports/model_registry.json`. Local-filesystem registry only, not
+  hosted. Issue #11.
 - **What it proves:** The deployment lifecycle around a model: versioned
   artifacts with lineage, shadow evaluation on live-shaped traffic without
   user impact, canary rollout on a hashed user share, and rollback driven by

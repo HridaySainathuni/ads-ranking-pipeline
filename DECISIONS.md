@@ -182,3 +182,35 @@ imports are kept local to Spark-only functions to permit this CPU benchmark.
 Eight seeds expose the small effective sample size and the measured training
 and exploration tradeoffs; see reports/exploration_ipw.json. These are
 simulation results, not counterfactual claims about real traffic.
+
+## Local-filesystem registry with champion/candidate pointers, control never canaried
+
+Choice: `adrank/registry.py` registers immutable model versions on the local
+filesystem (artifact plus calibration sidecar copied in, metadata JSON with git
+SHA, training data window, AUC, normalized entropy, calibration ratio, ONNX
+parity diff, calibration curve, and SHA-256 checksums rechecked on resolve).
+`pointers.json` names champion, candidate, and previous champion, plus the
+deployment state, and is written atomically. Serving loads the champion pointer
+when a registry is configured, routes shadow/canary through the existing
+controller in `/rank`, persists every deployment transition back to the
+registry so rollback survives restart, and picks up a promotion on reload. The
+control arm is never shadow-scored or canaried.
+Alternative: keep loading `artifacts/server_model.onnx` by path and treat
+deployment as process state, or adopt a hosted registry (MLflow server) now.
+Why: a version name that can be overwritten, or an artifact that can be edited
+in place, makes every offline metric unaccountable; immutability plus checksum
+verification is the part of a registry that carries the safety, and it fits in
+one module with plain JSON a human can inspect. A hosted registry adds access
+control and cross-machine consistency this single-process simulated service
+cannot honestly exercise, so those limits are stated instead of simulated.
+Keeping control clean costs canary speed: at a 5% target share in
+`reports/model_registry.json`, 472 of 9,972 treatment users route to the
+candidate (2.36% of all users) while 531 control users who hash into the
+bucket are never served it. That halved exposure is the price of an
+uncontaminated control arm during rollout, and the bench reports both shares
+so nobody reads 5% as 5% of traffic. Shadow through `/rank` kept placements
+identical on all 500 bench requests at an added p50 of 0.198 ms; candidate
+scoring errors surface as request errors rather than failing open, stated as a
+limit. Rollback thresholds stay owned by `adrank/drift.py` calibration bands
+with the controller's minimum-sample guard, unchanged from the shadow/canary
+decision above.

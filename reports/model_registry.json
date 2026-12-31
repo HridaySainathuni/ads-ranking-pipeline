@@ -1,0 +1,90 @@
+{
+  "simulated": true,
+  "setup": {
+    "seed": 23,
+    "rows": 24000,
+    "models": "GBDT champion 60 trees depth 4 on 8k rows, candidate 120 trees depth 3 on 16k rows, same simulated feature table; metrics on the 4k holdout",
+    "registry": "temporary local-filesystem registry, deleted after the bench; serving loads the champion from the registry pointer, no server_model.onnx",
+    "latency": "in-process Ranker.rank wall time, 20 candidates, this machine; read the shadow delta, not the absolute milliseconds"
+  },
+  "registered": [
+    {
+      "version": "gbdt-v1",
+      "auc": 0.763451,
+      "normalized_entropy": 0.846737,
+      "calibration_ratio": 0.987157,
+      "onnx_parity_diff": 1.7779640775650307e-05,
+      "artifact_size_bytes": 58388,
+      "artifact_sha256": "4531721e2e99554f59156d07e22b0199304b9016b722d9ac53bee3f1fde8b485",
+      "calibration_curve_points": 66
+    },
+    {
+      "version": "gbdt-v2",
+      "auc": 0.765188,
+      "normalized_entropy": 0.843432,
+      "calibration_ratio": 0.985599,
+      "onnx_parity_diff": 2.4272200227049012e-05,
+      "artifact_size_bytes": 61604,
+      "artifact_sha256": "99e5cf13f6a2eb3b1fcc11ce77e9a055ca37b2140f906566b89032aa2696be50",
+      "calibration_curve_points": 72
+    }
+  ],
+  "shadow": {
+    "requests": 500,
+    "placements_identical_to_champion_only": true,
+    "mean_abs_pctr_diff": 0.049997,
+    "max_abs_pctr_diff": 0.163793,
+    "placement_overlap_mean": 0.605333,
+    "top1_agree_share": 0.698
+  },
+  "latency_ms": {
+    "champion_only": {
+      "n": 500,
+      "mean_ms": 0.136836,
+      "p50_ms": 0.129189,
+      "p95_ms": 0.160022,
+      "p99_ms": 0.188703,
+      "max_ms": 1.450097
+    },
+    "shadow_both_models": {
+      "n": 500,
+      "mean_ms": 0.339572,
+      "p50_ms": 0.326721,
+      "p95_ms": 0.398919,
+      "p99_ms": 0.52703,
+      "max_ms": 1.126591
+    },
+    "added_p50_ms": 0.197532,
+    "added_p99_ms": 0.338326
+  },
+  "canary": {
+    "target_share": 0.05,
+    "users": 20000,
+    "treatment_users": 9972,
+    "control_users": 10028,
+    "routed_treatment_users": 472,
+    "routed_share_of_treatment": 0.047333,
+    "routed_share_of_all_users": 0.0236,
+    "control_users_hash_routed_but_never_served_candidate": 531,
+    "served_candidate_matches_hash_on_first_2000_treatment": true
+  },
+  "rollback": {
+    "health_action": "rolled_back",
+    "calibration_ratio_at_detection": 2.069,
+    "persisted_mode": "rolled_back",
+    "served_by_after_rollback": "champion",
+    "shadow_scored_after_rollback": false
+  },
+  "promotion": {
+    "champion_after_promotion": "gbdt-v2",
+    "candidate_after_promotion": null,
+    "previous_champion_kept_for_rollback": "gbdt-v1",
+    "served_model_version_after_reload": "gbdt-v2"
+  },
+  "limits": [
+    "local-filesystem registry for one serving process; no hosted registry, access control, or cross-process consistency",
+    "control arm is never shadow-scored or canaried, so canary exposure is the routed share of treatment users only",
+    "candidate scoring errors surface as request errors; shadow is not fail-open",
+    "all data simulated; holdout metrics describe the synthetic table, not production, and serving-feature ranges differ from the synthetic training table, so shadow disagreement size is not representative of a retrained production model"
+  ]
+}
